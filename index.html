@@ -201,7 +201,7 @@ button.pile{background:none;border:0;padding:0;color:inherit}
 .scards figcaption{font-size:10.5px;color:var(--muted);text-align:center;line-height:1.2}
 .scards .card{z-index:6;transition:transform .12s,box-shadow .12s}
 .scards .q{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;font-family:var(--display);font-size:26px;font-weight:700;color:var(--accent);text-shadow:0 0 6px #000,0 0 2px #000}
-.scards figure.aim::before{content:"▼";position:absolute;top:-19px;left:50%;transform:translateX(-50%);color:var(--accent);font-size:16px;line-height:1}
+.scards figure.aim::before{content:none;position:absolute;top:-19px;left:50%;transform:translateX(-50%);color:var(--accent);font-size:16px;line-height:1}
 .scards figure.aim .card{box-shadow:0 0 0 3px var(--accent);transform:translateY(-4px)}
 .card.sg{width:50px;font-size:7.5px}
 .card.sg .plate{display:none}
@@ -255,6 +255,14 @@ button.pile{background:none;border:0;padding:0;color:inherit}
 .mine .card.fresh{width:54px;font-size:9px}
 .tiles{align-items:flex-end}
 body:not(.hasboard) #board{padding:8px;border:1px solid rgba(217,181,102,.35);border-radius:12px;background:rgba(10,11,15,.6)}
+#hov{position:fixed;left:0;top:0;z-index:30;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.7));transition:transform .2s cubic-bezier(.3,.9,.4,1)}
+#hov svg{display:block}
+@media (prefers-reduced-motion:no-preference){
+  #hov svg{animation:hovbob .7s ease-in-out infinite alternate}
+  #hov.grab svg{animation:hovgrab .32s ease-out forwards}
+  @keyframes hovbob{from{transform:translateY(-3px) rotate(-5deg)}to{transform:translateY(2px) rotate(5deg)}}
+  @keyframes hovgrab{0%{transform:translateY(-2px)}45%{transform:translateY(9px) scale(.94)}100%{transform:translateY(5px) scale(.94)}}
+}
 ul.plain{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
 .final{display:flex;flex-direction:column;gap:6px}
 .final div{display:flex;align-items:center;gap:8px}
@@ -280,6 +288,7 @@ ul.plain{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
   <section class="mine" id="mine" aria-label="あなた"></section>
 </div>
 <svg id="link" aria-hidden="true"></svg>
+<div id="hov" aria-hidden="true" hidden><svg viewBox="0 0 36 44" width="32" height="39"><g fill="#eadcb8" stroke="#2a2010" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M11 2 H25 Q27 2 27 4 V9 H9 V4 Q9 2 11 2 Z" fill="#b8923f"/><path d="M10 9 H26 Q28.500 9 28.500 12 V20 Q28.500 25.500 23 25.500 H21 V18 H16 V25.500 Q12.500 25.500 11 22.500 L7.300 18.200 Q5.600 15.600 8.200 14.800 Q9.500 14.600 10 15.500 Z"/><path d="M16 18 Q16 15.500 18.500 15.500 Q21 15.500 21 18 V38 Q21 41 18.500 41 Q16 41 16 38 Z"/><path d="M21 25.500 Q22.500 28 24.500 25.200 M24.500 25.200 Q26.300 26.800 27.600 23.500" fill="none" stroke-width="1.200"/></g></svg></div>
 <div class="layer" id="sheet" hidden><div class="panel" id="sheetIn"></div></div>
 <div class="layer" id="over" hidden><div class="panel" id="overIn"></div></div>
 
@@ -387,7 +396,7 @@ async function cpuThink(g, p, idx){
   if(HEAD || g.auto){ await pause(g, 350); return; }
   const n=2+rnd(3);
   let k=(idx+n)%2;
-  for(let step=0;step<=n;step++){ UI.think={pid:p.id,idx:k}; render(); await anim(g, wait(step===n ? 480 : 230+rnd(170))); k=1-k; }
+  for(let step=0;step<=n;step++){ UI.think={pid:p.id,idx:k,grab:step===n}; render(); await anim(g, wait(step===n ? 520 : 300+rnd(220))); k=1-k; }
 }
 /* ...and looks from player to player before fixing on a target */
 async function cpuAim(g, p, t, valid){
@@ -818,6 +827,13 @@ function render(){
       : '<div class="hand">'+me.hand.map((v,i)=>cardHTML(v,'lg',{btn:true,cls:(UI.play?'can':'')+(sel===i&&!pk&&!sc?' sel':''),attr:'data-i="'+i+'"'})).join('')+'</div>')
     +act);
   drawLink(fromId, toId);
+  const hov=$('#hov'), tgt=document.querySelector('.opp .card.think, .scards figure.aim .card');
+  if(tgt && !g.over){
+    const r=tgt.getBoundingClientRect();
+    hov.style.transform='translate('+(r.left+r.width/2-16.500).toFixed(1)+'px,'+(r.top-29).toFixed(1)+'px)';
+    hov.classList.toggle('grab', !!(UI.think && UI.think.grab));
+    hov.hidden=false;
+  }else{ hov.hidden=true; hov.classList.remove('grab'); }
 }
 function openLayer(id, html){ const el=$('#'+id); $('#'+id+'In').innerHTML=html; el.hidden=false; return $('#'+id+'In'); }
 function closeLayer(id){ const el=$('#'+id); el.hidden=true; el.classList.remove('full'); }
