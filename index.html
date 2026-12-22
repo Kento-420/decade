@@ -163,6 +163,30 @@ button.pile{background:none;border:0;padding:0;color:inherit}
 #turn small{font-weight:400;font-size:11.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .loglist{margin:0;padding:0 0 0 1.6em;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
 .loglist li:last-child{color:var(--ink);font-weight:700}
+.duel{display:flex;align-items:center;justify-content:center;gap:12px}
+.duel figure,.aimrow figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative}
+.duel figcaption{font-size:12px;color:var(--muted)}
+.duel .q{font-family:var(--display);font-size:30px;font-weight:700;color:var(--accent)}
+.verdict{margin:0;text-align:center;font-family:var(--display);font-size:24px;font-weight:700;min-height:1.5em}
+.verdict:empty{display:none}
+.verdict.hit{color:var(--accent)}
+.verdict.miss{color:var(--muted)}
+.aimrow{padding-top:24px}
+.aimrow figure.aim::before{content:"▼";position:absolute;top:-24px;left:50%;transform:translateX(-50%);color:var(--accent);font-size:18px;line-height:1}
+.aimrow figure.aim .card{box-shadow:0 0 0 3px var(--accent);transform:translateY(-5px)}
+.aimrow figure .card{transition:transform .12s,box-shadow .12s}
+@media (prefers-reduced-motion:no-preference){
+  .card.tremble{animation:tremble .16s linear infinite}
+  @keyframes tremble{0%,100%{transform:none}25%{transform:translate(-1.5px,1px) rotate(-.7deg)}75%{transform:translate(1.5px,-1px) rotate(.7deg)}}
+  .card.nope{animation:nope .45s}
+  @keyframes nope{0%,100%{transform:none}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+  .verdict.wait{animation:blink .7s ease-in-out infinite alternate}
+  @keyframes blink{from{opacity:.25}to{opacity:1}}
+  .verdict.hit{animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes pop{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}
+}
+#over.full{align-items:stretch;background:var(--bg)}
+#over.full .panel{max-height:none;height:100%;border-radius:0;justify-content:safe center;background:transparent}
 ul.plain{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
 .final{display:flex;flex-direction:column;gap:6px}
 .final div{display:flex;align-items:center;gap:8px}
@@ -342,7 +366,7 @@ async function turn(g, p){
   p.hand.splice(p.hand.indexOf(c),1);
   p.discard.push(c);
   for(const o of g.players) if(o!==p && o.known[p.id]===c) delete o.known[p.id];
-  const from=g.log.length;
+  const from=g.log.length; g.from=from; g.staged=false;
   g.reveal=[]; g.flag=false; g.tgt=null; g.last={v:c,by:p};
   log(g, p.name+'は'+label(c)+'を出した。');
   await anim(g, fly(hr, tableEl(), p.cpu));
@@ -351,7 +375,8 @@ async function turn(g, p){
   render();
   /* every CPU turn, and any turn of yours with an outcome, waits for a tap */
   if(p.cpu || g.flag){
-    if(g.auto) await pause(g, 900);
+    if(g.staged){ /* already played out and confirmed on its own sheet */ }
+    else if(g.auto) await pause(g, 900);
     else await showTurn(g,p,c,g.log.slice(from),g.reveal);
     if(g.tok!==gameId) throw CANCEL;
   }
@@ -374,8 +399,10 @@ async function resolve(g, p, c){
   if(c===2){
     const guess = p.cpu ? cpuGuess(g,p,t) : await askGuess(g,p,t);
     const hit = t.hand[0]===guess;
+    await stageGuess(g,p,t,guess,hit);
     log(g, p.name+'は'+t.name+'の手札を'+label(guess)+'と宣言。'+(hit?'当たり。':'はずれ。'));
     if(hit){ if(guess===10) await rebirthOrOut(g,t); else eliminate(g,t); }
+    await stageEnd(g);
   }else if(c===3){
     p.known[t.id]=t.hand[0]; g.flag=false;
     log(g, p.name+'は'+t.name+'の手札を見た。');
@@ -386,12 +413,14 @@ async function resolve(g, p, c){
     await anim(g, fly(dr5, handEls(t).pop(), t.id===0));
     shuffle(t.hand); render();
     let i;
-    if(p.cpu){ await pause(g, 700); i=rnd(2); } else i=await askBlind(g,t);
+    if(p.cpu){ i=rnd(2); if(HEAD || g.auto) await pause(g, 700); else await stageCurse(g,p,t,i,true); }
+    else { i=await askBlind(g,t); await stageCurse(g,p,t,i,false); }
     const d=t.hand.splice(i,1)[0];
     t.discard.push(d);
     for(const o of g.players) if(o!==t && o.known[t.id]===d) delete o.known[t.id];
     log(g, t.name+'は1枚引き、'+label(d)+'を捨てさせられた。');
     if(d===10) await rebirthOrOut(g,t);
+    await stageEnd(g, {k:i, v:d});
   }else if(c===6){
     const a=p.hand[0], b=t.hand[0];
     const loser = a<b ? [p] : b<a ? [t] : [p,t];
@@ -451,7 +480,7 @@ function finish(g){
 
 async function run(nOpp, allCpu, hook){
   const g=newState(nOpp, allCpu);
-  g.tok=++gameId; S=g; UI.play=null;
+  g.tok=++gameId; S=g; UI.play=null; STAGE=null;
   if(!HEAD){ closeLayer('sheet'); closeLayer('over'); }
   log(g, g.players[g.turn].name+'の番からはじまる。');
   try{
@@ -636,7 +665,7 @@ function render(){
   if(bp) bp.onclick=()=>{ const v=me.hand[sel], r=UI.play; UI.play=null; UI.sel=null; if(r) r(v); };
 }
 function openLayer(id, html){ const el=$('#'+id); $('#'+id+'In').innerHTML=html; el.hidden=false; return $('#'+id+'In'); }
-function closeLayer(id){ $('#'+id).hidden=true; }
+function closeLayer(id){ const el=$('#'+id); el.hidden=true; el.classList.remove('full'); }
 
 function askPlay(g, p){
   return new Promise(res=>{ UI.play=res; UI.sel=null; render(); });
@@ -704,6 +733,58 @@ function showInfo(g, title, text, cards){
     el.querySelector('#xOk').onclick=()=>{ closeLayer('sheet'); res(); };
   });
 }
+/* ---------- staged moments ----------
+   A guess, or a forced discard, plays out on its own sheet: a beat of suspense, then the result, then OK. */
+let STAGE=null;
+const wait = ms => (HEAD || STILL) ? Promise.resolve() : new Promise(r=>setTimeout(r,ms));
+function stageOpen(g, p, t, c, inner){
+  const el=openLayer('sheet','<h2>'+p.name+'の「'+E(c)+'」</h2><div class="vs"><span>'+p.name+'</span><i aria-label="から">→</i><span>'+t.name+'</span></div>'+inner
+    +'<p class="verdict" id="sV"></p><ul class="res" id="sL"></ul><div class="btns"><button class="btn pri" id="xOk" type="button" disabled>…</button></div><div id="sA"></div>');
+  STAGE={el,g};
+  return el;
+}
+async function stageGuess(g, p, t, guess, hit){
+  if(HEAD || g.auto) return;
+  const mine=t.id===0, cap='<figcaption>'+t.name+'の手札</figcaption>';
+  const el=stageOpen(g,p,t,2,'<div class="duel"><figure>'+cardHTML(guess,'md')+'<figcaption>宣言した札</figcaption></figure><div class="q">？</div>'
+    +'<figure id="sT">'+cardHTML(mine?t.hand[0]:null,'md',{cls:'tremble'})+cap+'</figure></div>');
+  const v=el.querySelector('#sV'), fig=el.querySelector('#sT');
+  v.textContent='……'; v.className='verdict wait';
+  await anim(g, wait(1300));
+  if(hit){ fig.innerHTML=cardHTML(guess,'md',{cls:'turn'})+cap; v.textContent='当たり！'; v.className='verdict hit'; }
+  else{ const cd=fig.querySelector('.card'); cd.classList.remove('tremble'); cd.classList.add('nope'); v.textContent='はずれ'; v.className='verdict miss'; }
+  await anim(g, wait(550));
+}
+/* hop=true: the chooser hesitates between the two cards before settling on card i */
+async function stageCurse(g, p, t, i, hop){
+  if(HEAD || g.auto) return;
+  const mine=t.id===0;
+  const el=stageOpen(g,p,t,5,'<p>'+(hop ? p.name+'が、捨てさせる1枚を選んでいる。' : '選んだ札をめくる。')+'</p><div class="cards aimrow">'
+    +t.hand.map((v,k)=>'<figure data-k="'+k+'">'+cardHTML(mine?v:null,'md')+'<figcaption>'+(mine?CARDS[v].n:(k===0?'左の札':'右の札'))+'</figcaption></figure>').join('')+'</div>');
+  const figs=el.querySelectorAll('.aimrow figure'), aim=k=>figs.forEach((f,j)=>f.classList.toggle('aim',j===k));
+  if(hop){
+    const n=3+rnd(3);
+    let k=(i+n)%2;
+    for(let step=0;step<=n;step++){ aim(k); await anim(g, wait(step===n ? 700 : 320+rnd(240))); k=1-k; }
+  }
+  aim(i); figs[i].classList.add('chosen');
+  await anim(g, wait(450));
+}
+async function stageEnd(g, shown){
+  if(!STAGE || STAGE.g!==g) return;
+  const el=STAGE.el;
+  if(shown){
+    const f=el.querySelector('.aimrow figure[data-k="'+shown.k+'"]');
+    if(f){ f.classList.remove('aim'); f.innerHTML=cardHTML(shown.v,'md',{cls:'turn gone'})+'<figcaption>捨てられた札</figcaption>'; }
+  }
+  el.querySelector('#sL').innerHTML=g.log.slice(g.from).map(l=>'<li>'+l+'</li>').join('');
+  const ok=el.querySelector('#xOk'), out=g.players[0].out;
+  ok.disabled=false; ok.textContent='OK';
+  if(out) el.querySelector('#sA').innerHTML='<div class="btns"><button class="btn" id="xAuto" type="button">最後まで自動で進める</button></div>';
+  await new Promise(res=>{ ok.onclick=()=>res(); if(out) el.querySelector('#xAuto').onclick=()=>{ g.auto=true; res(); }; });
+  closeLayer('sheet'); STAGE=null; g.staged=true;
+  if(g.tok!==gameId) throw CANCEL;
+}
 function showTurn(g, p, c, lines, cards){
   if(HEAD) return Promise.resolve();
   return new Promise(res=>{
@@ -721,6 +802,7 @@ function showTurn(g, p, c, lines, cards){
 }
 const WIN='<div class="win"><b>勝ち方</b><span>最後の1人になる。または山札がなくなったとき、手札の数字がいちばん大きい。</span></div>';
 function showStart(){
+  $('#over').classList.add('full');   /* the opening screen covers the whole page, so no empty table shows behind it */
   const el=openLayer('over','<img class="hero" src="assets/icon-512.jpg" alt=""><h1>'+CONFIG.title+'</h1><p>'+CONFIG.tagline+'</p>'+WIN
     +'<ol class="steps"><li>自分の番に山札から1枚引く。</li><li>2枚のうち1枚を選んで出すと、その札の効果が起きる。</li><li>相手を'+T.out+'させるか、強い数字を最後まで守る。</li></ol>'
     +countButtons()+'<div class="btns"><button class="btn" id="xRules" type="button">札の効果を見る</button></div>');
