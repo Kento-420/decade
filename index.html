@@ -254,6 +254,7 @@ button.pile{background:none;border:0;padding:0;color:inherit}
 .card.fresh{flex:none;box-shadow:0 0 0 1.5px var(--accent),0 4px 10px rgba(0,0,0,.55)}
 .mine .card.fresh{width:54px;font-size:9px}
 .tiles{align-items:flex-end}
+body:not(.hasboard) #board{padding:8px;border:1px solid rgba(217,181,102,.35);border-radius:12px;background:rgba(10,11,15,.6)}
 ul.plain{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
 .final{display:flex;flex-direction:column;gap:6px}
 .final div{display:flex;align-items:center;gap:8px}
@@ -295,9 +296,9 @@ const CONFIG = {
   players:['あなた','リラ','ノア','アッシュ'],
   terms:{ out:'脱落', rebirth:'転生札' },
   /* 卓の背景の絵。空のままなら絵なし。例: 'assets/board.jpg' */
-  boardImg:'assets/board.jpg',
+  boardImg:'',   // 'assets/board.jpg' にすると卓のイラストが戻る
   /* 画面全体の背景の絵。空のままなら絵なし。 */
-  bgImg:'assets/bg.jpg',
+  bgImg:'',   // 'assets/bg.jpg' にすると広間の背景が戻る
   /* k: 札の中央の1文字 / n: 役職名 / s: 効果名 / hue: 札の色 / img: 表面の絵（なければ文字の札になる） */
   cards:{
     1:{k:'少',n:'少年',s:'革命',hue:'#7aa95c',img:'assets/cards/1.jpg'},
