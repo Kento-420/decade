@@ -263,6 +263,17 @@ body:not(.hasboard) #board{padding:8px;border:1px solid rgba(217,181,102,.35);bo
   @keyframes hovbob{from{transform:translateY(-2px)}to{transform:translateY(1px)}}
   @keyframes hovgrab{0%{transform:translateY(-2px)}45%{transform:translateY(9px) scale(.94)}100%{transform:translateY(5px) scale(.94)}}
 }
+.srow{display:flex;gap:5px;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap}
+.srow figure{flex:none;margin:0;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+.srow figcaption{font-size:9.5px;color:var(--muted);text-align:center;line-height:1.15;white-space:nowrap}
+.srow .card{transition:transform .12s,box-shadow .12s}
+.srow figure.aim .card,.srow .card.sel{box-shadow:0 0 0 2.5px var(--accent);transform:translateY(-3px)}
+.opp.pos-left .srow.two .card,.opp.pos-right .srow.two .card{width:34px;font-size:5.5px}
+.hand.srow{justify-content:center;gap:14px}
+.hand.srow figcaption{font-size:11.5px}
+.decl{display:flex;align-items:baseline;gap:6px;padding:6px 12px;border:1px solid var(--accent);border-radius:8px;font-family:var(--display);font-size:17px;color:var(--ink);background:rgba(0,0,0,.35)}
+.decl span{font-family:var(--body);font-size:10.5px;color:var(--muted)}
+.decl b{color:var(--accent);font-size:19px}
 ul.plain{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
 .final{display:flex;flex-direction:column;gap:6px}
 .final div{display:flex;align-items:center;gap:8px}
@@ -394,14 +405,14 @@ const wait = ms => (HEAD || STILL) ? Promise.resolve() : new Promise(r=>setTimeo
 /* another player's choice is shown the way your own is: the two cards are laid out, one is selected, then it is decided */
 async function cpuThink(g, p, idx){
   if(HEAD || g.auto || STILL){ await pause(g, 350); return null; }
-  const sc={head:p.name+'が札を選ぶ', cards:p.hand.map((v,k)=>({v:null,key:k,cap:''})), verdict:{t:'選択中',k:'wait'}, aim:null};
+  const sc={head:p.name+'が札を選ぶ', cards:p.hand.map((v,k)=>({v:null,key:k,cap:'',at:p.id})), verdict:{t:'選択中',k:'wait'}, aim:null};
   UI.scene=sc; UI.grab=false; render();
   await anim(g, wait(750));
-  sc.aim=idx; sc.cards[idx].cap='選択'; sc.verdict={t:'この札を選択',k:'wait'}; render();
+  sc.aim=idx; sc.verdict={t:'この札を選択',k:'wait'}; render();
   await anim(g, wait(700));
   sc.verdict={t:'決定',k:'tag'}; UI.grab=true; render();
   await anim(g, wait(480));
-  const r=rectOf(document.querySelector('.scards figure.aim .card'));
+  const r=rectOf(document.querySelector('figure.aim .card'));
   UI.scene=null; UI.grab=false;
   return r;
 }
@@ -465,7 +476,7 @@ async function turn(g, p){
     p.sage=false;
     const n=Math.min(3,g.deck.length), opts=[];
     for(let i=0;i<n;i++) opts.push(g.deck.pop());
-    const pick = p.cpu ? Math.max(...opts) : await askPickOpen(g,''+E(7)+'','山札の上から'+n+'枚。手札に加える1枚を選ぶ。',opts,'これを引く');
+    const pick = p.cpu ? Math.max(...opts) : await askPickOpen(g,''+E(7)+'','山札の上から'+n+'枚。手札に加える1枚をタップして選ぶ。',opts,'これを引く',0);
     opts.splice(opts.indexOf(pick),1);
     p.hand.push(pick); g.deck.push(...opts); shuffle(g.deck);
     log(g, p.name+'は「'+E(7)+'」で'+n+'枚から1枚を選んだ。');
@@ -524,7 +535,7 @@ async function resolve(g, p, c){
   }else if(c===3){
     p.known[t.id]=t.hand[0]; g.flag=false;
     log(g, p.name+'は'+t.name+'の手札を見た。');
-    if(!p.cpu) await showInfo(g, t.name+'の手札', '', [{v:t.hand[0]}]);
+    if(!p.cpu) await showInfo(g, 'あなたの「'+E(3)+'」', '', [{v:t.hand[0],at:t.id}]);
   }else if(c===5){
     const dr5=rectOf(pileEl('deck'));
     t.hand.push(g.deck.pop()); render();
@@ -542,7 +553,7 @@ async function resolve(g, p, c){
   }else if(c===6){
     const a=p.hand[0], b=t.hand[0];
     const loser = a<b ? [p] : b<a ? [t] : [p,t];
-    if(!p.cpu || !t.cpu) g.reveal=[{v:a,cap:p.name+'の手札'},{v:b,cap:t.name+'の手札'}];
+    if(!p.cpu || !t.cpu) g.reveal=[{v:a,at:p.id},{v:b,at:t.id}];
     log(g, p.name+'と'+t.name+'が'+E(6)+'した。'+(loser.length===2 ? '同じ数字。' : loser[0].name+'のほうが小さい。'));
     loser.forEach(x=>eliminate(g,x));
   }else if(c===8){
@@ -571,10 +582,10 @@ async function execute(g, p, t, storm){
   if(p.cpu){
     d = t.hand.includes(10) ? 10 : Math.max(...t.hand);
     let marked=false;
-    const cards=t.hand.map(v=>{ const m=!marked&&v===d; if(m) marked=true; return {v, cap:m?'捨てられる':'残る', gone:m}; });
+    const cards=t.hand.map(v=>{ const m=!marked&&v===d; if(m) marked=true; return {v, cap:m?'捨て札':'残る', gone:m, at:t.id}; });
     g.reveal=cards;
   }else{
-    d = await askPickOpen(g,''+E(9)+'', t.name+'の手札2枚。捨てさせる1枚を選ぶ。', t.hand.slice(), 'これを捨てさせる');
+    d = await askPickOpen(g,''+E(9)+'', t.name+'の手札2枚。捨てさせる1枚を、'+t.name+'の枠でタップして選ぶ。', t.hand.slice(), 'これを捨てさせる', t.id);
   }
   t.hand.splice(t.hand.indexOf(d),1);
   t.discard.push(d);
@@ -736,7 +747,8 @@ function chips(p){
 function setHTML(el, html){ if(el.__h!==html){ el.innerHTML=html; el.__h=html; } }
 function sceneCard(x, size, pickable, picked, aimed){
   const inner=cardHTML(x.v, size, {btn:pickable, cls:(x.cls||'')+(picked?' sel':''), attr:pickable?'data-key="'+x.key+'"':''});
-  return '<figure'+(aimed?' class="aim"':'')+'>'+inner+'<figcaption>'+(x.cap||'')+'</figcaption></figure>';
+  const cap = x.cap!=null ? x.cap : x.v!=null && size!=='lg' ? x.v+' '+CARDS[x.v].n : '';
+  return '<figure'+(aimed?' class="aim"':'')+'>'+inner+(cap?'<figcaption>'+cap+'</figcaption>':'')+'</figure>';
 }
 function gridHTML(pk){
   let h='<div class="grid">';
@@ -777,25 +789,26 @@ function render(){
   const link = sc && sc.from!=null ? sc : UI.link;
   const fromId = link ? link.from : null, toId = link ? link.to : null;
   const opps=g.players.slice(1), seats = opps.length===1 ? ['top'] : opps.length===2 ? ['left','right'] : ['left','top','right'];
-  const seatPick = pk && pk.mode==='seat';
+  const seatPick = pk && pk.mode==='seat', pickS = pk && pk.mode==='scene';
+  /* cards that an event is about stay with their owner: they are shown in that player's own area, never copied to the table */
+  const shownAt = (pid,size) => { const cs = sc ? sc.cards.filter(x=>x.at===pid) : []; return cs.length ? '<div class="'+(pid===0?'hand ':'row ')+'srow'+(cs.length>1?' two':'')+'">'+cs.map(x=>sceneCard(x,size,pickS&&x.key!=null,pickS&&pk.sel===x.key,sc.aim!=null&&sc.aim===x.key)).join('')+'</div>' : ''; };
   $('#board').className='n'+opps.length;
   setHTML($('#seats'), opps.map((o,i)=>{
     const kn=me.known[o.id], can=seatPick && pk.valid.includes(o.id);
     return '<div class="opp pos-'+seats[i]+(o===cur&&!g.over?' active':'')+(o.out?' isout':'')+(o.id===fromId?' from':'')+(o.id===toId?' to':'')
       +(UI.aimSeat===o.id?' aimseat':'')+(can?' pickable':'')+(seatPick&&!can&&!o.out?' blocked':'')+(seatPick&&pk.sel===o.id?' picked':'')+'" data-pid="'+o.id+'">'
       +'<div class="who"><span class="name">'+o.name+'</span>'+chips(o)+'</div>'
-      +'<div class="row">'+o.hand.map((v,k)=>g.over?cardHTML(v,'xs'):cardHTML(null,'xs',{cls:UI.think&&UI.think.pid===o.id&&UI.think.idx===k?'think':''})).join('')
-      +(kn!=null&&!o.out&&!g.over?'<span class="known">手札'+tileHTML(kn)+'</span>':'')+'</div>'
+      +(shownAt(o.id,'sm') || '<div class="row">'+o.hand.map(v=>g.over?cardHTML(v,'xs'):cardHTML(null,'xs')).join('')
+      +(kn!=null&&!o.out&&!g.over?'<span class="known">手札'+tileHTML(kn)+'</span>':'')+'</div>')
       +'<div class="tiles">'+discHTML(o,'まだ出していない')+'</div></div>';
   }).join(''));
   let stage='<div class="supply">'
     +'<button type="button" class="pile deck" data-info="deck">'+stackHTML(g.deck.length)+'<div class="cap'+(g.deck.length<=3&&!g.over?' low':'')+'">山札 <b>'+g.deck.length+'</b></div></button>'
     +'<button type="button" class="pile reb" data-info="rebirth">'+(g.rebirth!=null?cardHTML(null,'sm',{cls:'side'}):'<div class="slot"></div>')+'<div class="cap">'+T.rebirth+(g.rebirth==null?' 済':'')+'</div></button></div>';
   if(sc){
-    const n=sc.cards.filter(x=>!x.q).length, size = n>=3 && opps.length>1 ? 'sg' : 'tb', pickS = pk && pk.mode==='scene';
-    stage+='<div class="scene"><div class="shead">'+sc.head+'</div><div class="scards">'
-      +sc.cards.map(x=> x.q ? '<span class="q">？</span>' : sceneCard(x, size, pickS && x.key!=null, pickS && pk.sel===x.key, sc.aim!=null && sc.aim===x.key)).join('')
-      +'</div>'+(sc.verdict?'<p class="verdict '+sc.verdict.k+'">'+sc.verdict.t+'</p>':'')+(sc.sub?'<p class="verdict tag">'+sc.sub+'</p>':'')+'</div>';
+    stage+='<div class="scene"><div class="shead">'+sc.head+'</div>'
+      +(sc.decl!=null?'<div class="decl"><span>宣言</span><b>'+ROMAN[sc.decl]+'</b>'+CARDS[sc.decl].n+'</div>':'')
+      +(sc.verdict?'<p class="verdict '+sc.verdict.k+'">'+sc.verdict.t+'</p>':'')+(sc.sub?'<p class="verdict tag">'+sc.sub+'</p>':'')+'</div>';
   }
   setHTML($('#piles'), stage);
   let st;
@@ -832,10 +845,10 @@ function render(){
   setHTML(mine,'<div class="who"><span id="status">あなた</span>'+chips(me)
     +'<span class="tiles">'+discHTML(me,'出した札はここに並ぶ')+'</span></div>'
     +(pk && pk.mode==='grid' ? gridHTML(pk)
-      : '<div class="hand">'+me.hand.map((v,i)=>cardHTML(v,'lg',{btn:true,cls:(UI.play?'can':'')+(sel===i&&!pk&&!sc?' sel':''),attr:'data-i="'+i+'"'})).join('')+'</div>')
+      : shownAt(0,'lg') || '<div class="hand">'+me.hand.map((v,i)=>cardHTML(v,'lg',{btn:true,cls:(UI.play?'can':'')+(sel===i&&!pk&&!sc?' sel':''),attr:'data-i="'+i+'"'})).join('')+'</div>')
     +act);
   drawLink(fromId, toId);
-  const hov=$('#hov'), tgt=document.querySelector('.scards figure.aim .card');
+  const hov=$('#hov'), tgt=document.querySelector('figure.aim .card');
   if(tgt && !g.over){
     const r=tgt.getBoundingClientRect();
     hov.style.transform='translate('+(r.left+r.width/2-16.500).toFixed(1)+'px,'+(r.top-29).toFixed(1)+'px)';
@@ -868,21 +881,21 @@ async function askGuess(g, p, t){
   return v;
 }
 async function askBlind(g, t){
-  UI.scene={head:E(5), from:0, to:t.id, cards:[{v:null,cap:'左の札',key:0},{v:null,cap:'右の札',key:1}]};
-  const k=await pickOn({mode:'scene', hint:t.name+'の手札は2枚になった。捨てさせる1枚を、卓の上でタップして選ぶ。', wait:'札を選ぶ', ok:k=>(k===0?'左':'右')+'の札を捨てさせる'});
+  UI.scene={head:E(5), from:0, to:t.id, cards:[{v:null,cap:'',key:0,at:t.id},{v:null,cap:'',key:1,at:t.id}]};
+  const k=await pickOn({mode:'scene', hint:t.name+'の手札は2枚になった。捨てさせる1枚を、'+t.name+'の枠でタップして選ぶ。', wait:'札を選ぶ', ok:k=>(k===0?'左':'右')+'の札を捨てさせる'});
   UI.scene=null; render();
   return k;
 }
-async function askPickOpen(g, title, text, cards, okText){
-  UI.scene={head:title, cards:cards.map((v,k)=>({v:v,cap:CARDS[v].n,key:k}))};
-  const k=await pickOn({mode:'scene', hint:text+' 卓の上の札をタップして選ぶ。', wait:'札を選ぶ', ok:()=>okText,
+async function askPickOpen(g, title, text, cards, okText, at){
+  UI.scene={head:title, cards:cards.map((v,k)=>({v:v,key:k,at:at}))};
+  const k=await pickOn({mode:'scene', hint:text, wait:'札を選ぶ', ok:()=>okText,
     info:k=>'<b>'+ROMAN[cards[k]]+'　'+CARDS[cards[k]].n+'「'+CARDS[cards[k]].s+'」</b> '+CARDS[cards[k]].t});
   UI.scene=null; render();
   return cards[k];
 }
 async function showInfo(g, title, text, cards){
   if(HEAD) return;
-  UI.scene={head:title, cards:cards.map(c=>({v:c.v,cap:c.cap||CARDS[c.v].n,cls:'turn'})), verdict:{t:text||'あなただけが見ている',k:'tag'}};
+  UI.scene={head:title, cards:cards.map(c=>({v:c.v,at:c.at,cls:'turn'})), verdict:{t:text||'あなただけが見ている',k:'tag'}};
   await nextTap(g);
   UI.scene=null; render();
 }
@@ -894,14 +907,14 @@ async function stageGuess(g, p, t, guess, hit){
   if(HEAD || g.auto) return;
   const mine=t.id===0, cap=t.name+'の手札';
   STAGE=true;
-  UI.scene={head:p.name+'の「'+E(2)+'」', from:p.id, to:t.id, cards:[{v:guess,cap:'宣言した札'},{q:true},{v:mine?t.hand[0]:null,cap:cap,cls:'tremble'}], verdict:{t:'……',k:'wait'}};
+  UI.scene={head:p.name+'の「'+E(2)+'」', from:p.id, to:t.id, decl:guess, cards:[{v:mine?t.hand[0]:null,cap:'',at:t.id,cls:'tremble'}], verdict:{t:'……',k:'wait'}};
   render();
   await anim(g, wait(1300));
-  UI.scene.cards[2] = hit ? {v:guess,cap:cap,cls:'turn'} : {v:mine?t.hand[0]:null,cap:cap,cls:'nope'};
+  UI.scene.cards[0] = hit ? {v:guess,at:t.id,cls:mine?'':'turn'} : {v:mine?t.hand[0]:null,cap:'',at:t.id,cls:'nope'};
   UI.scene.verdict = hit ? {t:'当たり！',k:'hit'} : {t:'はずれ',k:'miss'};
   render();
   await anim(g, wait(600));
-  UI.scene.cards[2].cls='';
+  UI.scene.cards[0].cls='';
 }
 /* hop=true: the chooser hesitates between the two cards before settling on card i */
 async function stageCurse(g, p, t, i, hop){
@@ -909,27 +922,23 @@ async function stageCurse(g, p, t, i, hop){
   const mine=t.id===0;
   STAGE=true;
   UI.scene={head:p.name+'の「'+E(5)+'」', from:p.id, to:t.id, aim:null,
-    cards:t.hand.map((v,k)=>({v:mine?v:null,cap:mine?CARDS[v].n:(k===0?'左の札':'右の札'),key:k}))};
-  if(hop){
-    const n=3+rnd(3);
-    let k=(i+n)%2;
-    for(let step=0;step<=n;step++){ UI.scene.aim=k; render(); await anim(g, wait(step===n ? 700 : 320+rnd(240))); k=1-k; }
-  }
+    cards:t.hand.map((v,k)=>({v:mine?v:null,cap:'',key:k,at:t.id}))};
+  if(hop){ UI.scene.verdict={t:'選択中',k:'wait'}; render(); await anim(g, wait(800)); UI.scene.verdict=null; }
   UI.scene.aim=i; render();
   await anim(g, wait(450));
 }
 async function stageEnd(g, shown){
   if(!STAGE) return;
   const sc=UI.scene;
-  if(sc && shown){ sc.cards[shown.k]={v:shown.v,cap:'捨てられた札',cls:'turn gone',key:shown.k}; sc.aim=null; }
+  if(sc && shown){ sc.cards[shown.k]={v:shown.v,cap:'捨て札',cls:(sc.cards[shown.k].v==null?'turn ':'')+'gone',key:shown.k,at:sc.cards[shown.k].at}; sc.aim=null; }
   if(sc && g.tags.length) sc.sub=g.tags.join('　');
   await nextTap(g);
   UI.scene=null; STAGE=false; g.staged=true; render();
 }
 async function showTurn(g, p, c, lines, cards){
   if(HEAD) return;
-  UI.scene={head:p.name+'の番', from:g.tgt?p.id:null, to:g.tgt?g.tgt.id:null,
-    cards:[{v:c,cap:'出した札'}].concat((cards||[]).map(x=>({v:x.v,cap:x.cap,cls:'turn'+(x.gone?' gone':'')}))),
+  UI.scene={head:p.name+'の「'+E(c)+'」', from:g.tgt?p.id:null, to:g.tgt?g.tgt.id:null,
+    cards:(cards||[]).map(x=>({v:x.v,cap:x.cap,at:x.at,cls:(x.at===0?'':'turn')+(x.gone?' gone':'')})),
     verdict:g.tags.length ? {t:g.tags.join('　'),k:'tag'} : null};
   await nextTap(g);
   UI.scene=null; render();
@@ -1001,6 +1010,7 @@ if(HEAD){
     if(pk.mode==='seat'){ const s=e.target.closest('.opp.pickable'); if(s){ pk.sel=+s.dataset.pid; e.stopPropagation(); render(); } }
     else if(pk.mode==='scene'){ const c=e.target.closest('[data-key]'); if(c){ pk.sel=+c.dataset.key; e.stopPropagation(); render(); } }
   });
+  $('#mine').addEventListener('click',e=>{ const pk=UI.pick; if(pk && pk.mode==='scene'){ const c=e.target.closest('[data-key]'); if(c){ pk.sel=+c.dataset.key; render(); } } });
   $('#mine').addEventListener('click',e=>{
     const g=S, b=e.target.closest('button');
     if(!g || !b || b.disabled) return;
