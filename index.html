@@ -258,9 +258,9 @@ body:not(.hasboard) #board{padding:8px;border:1px solid rgba(217,181,102,.35);bo
 #hov{position:fixed;left:0;top:0;z-index:30;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.7));transition:transform .2s cubic-bezier(.3,.9,.4,1)}
 #hov svg{display:block}
 @media (prefers-reduced-motion:no-preference){
-  #hov svg{animation:hovbob .7s ease-in-out infinite alternate}
+  #hov svg{animation:hovbob 1.2s ease-in-out infinite alternate}
   #hov.grab svg{animation:hovgrab .32s ease-out forwards}
-  @keyframes hovbob{from{transform:translateY(-3px) rotate(-5deg)}to{transform:translateY(2px) rotate(5deg)}}
+  @keyframes hovbob{from{transform:translateY(-2px)}to{transform:translateY(1px)}}
   @keyframes hovgrab{0%{transform:translateY(-2px)}45%{transform:translateY(9px) scale(.94)}100%{transform:translateY(5px) scale(.94)}}
 }
 ul.plain{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
@@ -391,26 +391,35 @@ async function fly(from, toEl, flip){
 }
 async function anim(g, pr){ await pr; if(g.tok!==gameId) throw CANCEL; }
 const wait = ms => (HEAD || STILL) ? Promise.resolve() : new Promise(r=>setTimeout(r,ms));
-/* a computer player hovers over its two cards before lifting the one it plays */
+/* another player's choice is shown the way your own is: the two cards are laid out, one is selected, then it is decided */
 async function cpuThink(g, p, idx){
-  if(HEAD || g.auto){ await pause(g, 350); return; }
-  const n=2+rnd(3);
-  let k=(idx+n)%2;
-  for(let step=0;step<=n;step++){ UI.think={pid:p.id,idx:k,grab:step===n}; render(); await anim(g, wait(step===n ? 520 : 300+rnd(220))); k=1-k; }
+  if(HEAD || g.auto || STILL){ await pause(g, 350); return null; }
+  const sc={head:p.name+'が札を選ぶ', cards:p.hand.map((v,k)=>({v:null,key:k,cap:''})), verdict:{t:'選択中',k:'wait'}, aim:null};
+  UI.scene=sc; UI.grab=false; render();
+  await anim(g, wait(750));
+  sc.aim=idx; sc.cards[idx].cap='選択'; sc.verdict={t:'この札を選択',k:'wait'}; render();
+  await anim(g, wait(700));
+  sc.verdict={t:'決定',k:'tag'}; UI.grab=true; render();
+  await anim(g, wait(480));
+  const r=rectOf(document.querySelector('.scards figure.aim .card'));
+  UI.scene=null; UI.grab=false;
+  return r;
 }
-/* ...and looks from player to player before fixing on a target */
+/* ...and so is the choice of who to use it on */
 async function cpuAim(g, p, t, valid){
-  if(HEAD || g.auto) return;
-  const ids=valid.map(o=>o.id);
-  if(ids.length>1){
-    const n=2+rnd(3);
-    let last=-1;
-    for(let step=0;step<n;step++){
-      let id; do{ id=ids[rnd(ids.length)]; }while(id===last);
-      last=id; UI.aimSeat=id; render(); await anim(g, wait(240+rnd(160)));
-    }
+  if(HEAD || g.auto || STILL) return;
+  if(valid.length>1){
+    const sc={head:p.name+'が相手を選ぶ', cards:[], verdict:{t:'選択中',k:'wait'}};
+    UI.scene=sc; render();
+    await anim(g, wait(700));
+    UI.aimSeat=t.id; sc.verdict={t:(t.id===0?'あなた':t.name)+'を選択',k:'wait'}; render();
+    await anim(g, wait(650));
+    sc.verdict={t:(t.id===0?'あなた':t.name)+'に決定',k:'tag'}; UI.link={from:p.id,to:t.id}; render();
+    await anim(g, wait(650));
+    UI.scene=null; UI.aimSeat=null; render();
+    return;
   }
-  UI.aimSeat=null; UI.link={from:p.id,to:t.id}; render();
+  UI.link={from:p.id,to:t.id}; render();
   await anim(g, wait(650));
 }
 
@@ -466,11 +475,10 @@ async function turn(g, p){
   const dr=rectOf(pileEl('deck'));
   render();
   await anim(g, fly(dr, handEls(p).pop(), !p.cpu));
-  let c;
-  if(p.cpu){ await pause(g, 350); c=cpuChoose(g,p); await cpuThink(g,p,p.hand.indexOf(c)); }
+  let c, cr=null;
+  if(p.cpu){ await pause(g, 350); c=cpuChoose(g,p); cr=await cpuThink(g,p,p.hand.indexOf(c)); }
   else c=await askPlay(g,p);
-  const hr=rectOf(handEls(p)[p.hand.indexOf(c)]);
-  UI.think=null;
+  const hr=cr || rectOf(handEls(p)[p.hand.indexOf(c)]);
   p.hand.splice(p.hand.indexOf(c),1);
   p.discard.push(c);
   for(const o of g.players) if(o!==p && o.known[p.id]===c) delete o.known[p.id];
@@ -827,11 +835,11 @@ function render(){
       : '<div class="hand">'+me.hand.map((v,i)=>cardHTML(v,'lg',{btn:true,cls:(UI.play?'can':'')+(sel===i&&!pk&&!sc?' sel':''),attr:'data-i="'+i+'"'})).join('')+'</div>')
     +act);
   drawLink(fromId, toId);
-  const hov=$('#hov'), tgt=document.querySelector('.opp .card.think, .scards figure.aim .card');
+  const hov=$('#hov'), tgt=document.querySelector('.scards figure.aim .card');
   if(tgt && !g.over){
     const r=tgt.getBoundingClientRect();
     hov.style.transform='translate('+(r.left+r.width/2-16.500).toFixed(1)+'px,'+(r.top-29).toFixed(1)+'px)';
-    hov.classList.toggle('grab', !!(UI.think && UI.think.grab));
+    hov.classList.toggle('grab', !!UI.grab);
     hov.hidden=false;
   }else{ hov.hidden=true; hov.classList.remove('grab'); }
 }
