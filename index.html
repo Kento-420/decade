@@ -142,6 +142,8 @@ ul.plain{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
 @media (prefers-reduced-motion:no-preference){
   .layer .panel{animation:up .18s ease-out}
   @keyframes up{from{transform:translateY(16px);opacity:.6}to{transform:none;opacity:1}}
+  .card.turn{animation:turnover .38s ease-out .12s backwards}
+  @keyframes turnover{from{transform:rotateY(90deg)}to{transform:none}}
 }
 </style>
 </head>
@@ -220,6 +222,44 @@ const label = v => '「' + v + ' ' + CARDS[v].n + '」';
 async function pause(g, ms){ await sleep(ms); if(g.tok !== gameId) throw CANCEL; }
 function log(g, msg){ g.log.push(msg); render(); }
 
+/* ---------- card motion ----------
+   A card that is drawn, played or revived flies from where it was to where it lands.
+   The real card is hidden while a copy travels; a face-down copy turns over halfway when `flip` is set. */
+const STILL = !HEAD && window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rectOf = el => (!HEAD && el) ? el.getBoundingClientRect() : null;
+const pileEl = k => HEAD ? null : document.querySelector('#piles [data-info="'+k+'"] > :first-child');
+const tableEl = () => HEAD ? null : document.querySelector('#piles .card.tb');
+function handEls(p){ return HEAD ? [] : Array.from(document.querySelectorAll(p.id===0 ? '#mine .hand .card' : '.opp[data-pid="'+p.id+'"] .row .card')); }
+async function fly(from, toEl, flip){
+  if(HEAD || STILL || !from || !toEl || !from.width) return;
+  const to=toEl.getBoundingClientRect();
+  if(!to.width) return;
+  const size=['lg','md','tb','sm','xs'].find(c=>toEl.classList.contains(c))||'sm';
+  const mk=html=>{
+    const d=document.createElement('div'); d.innerHTML=html;
+    const n=d.firstChild;
+    n.classList.remove('sel','can');
+    Object.assign(n.style,{position:'fixed',left:to.left+'px',top:to.top+'px',width:to.width+'px',margin:'0',zIndex:'50',pointerEvents:'none',visibility:'visible'});
+    document.body.appendChild(n); return n;
+  };
+  const dx=from.left+from.width/2-(to.left+to.width/2), dy=from.top+from.height/2-(to.top+to.height/2), sc=from.width/to.width;
+  const at=(k,rot)=>'translate('+dx*k+'px,'+dy*k+'px) scale('+(1+(sc-1)*k)+') rotateY('+rot+'deg)';
+  toEl.style.visibility='hidden';
+  try{
+    if(flip){
+      const b=mk('<div class="card '+size+' back"></div>');
+      await b.animate([{transform:at(1,0)},{transform:at(.5,90)}],{duration:210,easing:'ease-in'}).finished; b.remove();
+      const f=mk(toEl.outerHTML);
+      await f.animate([{transform:at(.5,-90)},{transform:at(0,0)}],{duration:230,easing:'ease-out'}).finished; f.remove();
+    }else{
+      const f=mk(toEl.outerHTML);
+      await f.animate([{transform:at(1,0)},{transform:at(0,0)}],{duration:340,easing:'cubic-bezier(.2,.7,.2,1)'}).finished; f.remove();
+    }
+  }catch(e){ document.querySelectorAll('body > .card').forEach(n=>n.remove()); }
+  toEl.style.visibility='';
+}
+async function anim(g, pr){ await pr; if(g.tok!==gameId) throw CANCEL; }
+
 /* ---------- engine ---------- */
 function newState(nOpp, allCpu){
   const deck=[];
@@ -238,11 +278,13 @@ function eliminate(g, t){
   t.discard.push(...h); t.hand=[]; t.out=true; t.guard=false; t.sage=false; forget(g,t);
   log(g, t.name+'は'+T.out+'した。'+(h.length ? '手札は'+h.map(label).join('')+'だった。' : ''));
 }
-function rebirthOrOut(g, t){
+async function rebirthOrOut(g, t){
   t.discard.push(...t.hand); t.hand=[]; forget(g,t);
   if(g.rebirth!=null){
+    const rr=rectOf(pileEl('rebirth'));
     t.hand=[g.rebirth]; g.rebirth=null;
     log(g, t.name+'は'+N(10)+'を捨てさせられた。'+T.rebirth+'で復活した。');
+    await anim(g, fly(rr, handEls(t).pop(), t.id===0));
   }else{
     t.out=true; t.guard=false; t.sage=false;
     log(g, t.name+'は'+N(10)+'を捨てさせられた。'+T.rebirth+'はもうないので'+T.out+'。');
@@ -264,17 +306,21 @@ async function turn(g, p){
   }else{
     p.hand.push(g.deck.pop());
   }
+  const dr=rectOf(pileEl('deck'));
   render();
+  await anim(g, fly(dr, handEls(p).pop(), !p.cpu));
   let c;
   if(p.cpu){ await pause(g, 700); c=cpuChoose(g,p); }
   else c=await askPlay(g,p);
+  const hr=rectOf(handEls(p)[p.hand.indexOf(c)]);
   p.hand.splice(p.hand.indexOf(c),1);
   p.discard.push(c);
   for(const o of g.players) if(o!==p && o.known[p.id]===c) delete o.known[p.id];
   const from=g.log.length;
   g.reveal=[]; g.flag=false; g.tgt=null; g.last={v:c,by:p};
   log(g, p.name+'は'+label(c)+'を出した。');
-  await pause(g, p.cpu?500:250);
+  await anim(g, fly(hr, tableEl(), p.cpu));
+  await pause(g, p.cpu?450:200);
   await resolve(g,p,c);
   render();
   /* every CPU turn, and any turn of yours with an outcome, waits for a tap */
@@ -303,20 +349,23 @@ async function resolve(g, p, c){
     const guess = p.cpu ? cpuGuess(g,p,t) : await askGuess(g,p,t);
     const hit = t.hand[0]===guess;
     log(g, p.name+'は'+t.name+'の手札を'+label(guess)+'と宣言。'+(hit?'当たり。':'はずれ。'));
-    if(hit){ if(guess===10) rebirthOrOut(g,t); else eliminate(g,t); }
+    if(hit){ if(guess===10) await rebirthOrOut(g,t); else eliminate(g,t); }
   }else if(c===3){
     p.known[t.id]=t.hand[0]; g.flag=false;
     log(g, p.name+'は'+t.name+'の手札を見た。');
     if(!p.cpu) await showInfo(g, t.name+'の手札', '', [{v:t.hand[0]}]);
   }else if(c===5){
-    t.hand.push(g.deck.pop()); shuffle(t.hand); render();
+    const dr5=rectOf(pileEl('deck'));
+    t.hand.push(g.deck.pop()); render();
+    await anim(g, fly(dr5, handEls(t).pop(), t.id===0));
+    shuffle(t.hand); render();
     let i;
     if(p.cpu){ await pause(g, 700); i=rnd(2); } else i=await askBlind(g,t);
     const d=t.hand.splice(i,1)[0];
     t.discard.push(d);
     for(const o of g.players) if(o!==t && o.known[t.id]===d) delete o.known[t.id];
     log(g, t.name+'は1枚引き、'+label(d)+'を捨てさせられた。');
-    if(d===10) rebirthOrOut(g,t);
+    if(d===10) await rebirthOrOut(g,t);
   }else if(c===6){
     const a=p.hand[0], b=t.hand[0];
     const loser = a<b ? [p] : b<a ? [t] : [p,t];
@@ -341,7 +390,9 @@ async function resolve(g, p, c){
 }
 
 async function execute(g, p, t, storm){
+  const dr=rectOf(pileEl('deck'));
   t.hand.push(g.deck.pop()); render();
+  await anim(g, fly(dr, handEls(t).pop(), t.id===0));
   let d;
   if(p.cpu){
     d = t.hand.includes(10) ? 10 : Math.max(...t.hand);
@@ -355,7 +406,7 @@ async function execute(g, p, t, storm){
   t.discard.push(d);
   log(g, t.name+'は手札を公開し、'+label(d)+'を捨てさせられた。');
   if(d===10){
-    if(storm) eliminate(g,t); else rebirthOrOut(g,t);
+    if(storm) eliminate(g,t); else await rebirthOrOut(g,t);
   }else{
     for(const o of g.players) if(o!==t) o.known[t.id]=t.hand[0];
   }
@@ -497,7 +548,7 @@ function render(){
   const g=S, me=g.players[0], cur=g.players[g.turn];
   $('#opps').innerHTML=g.players.slice(1).map(o=>{
     const kn=me.known[o.id];
-    return '<div class="opp'+(o===cur&&!g.over?' active':'')+(o.out?' isout':'')+'">'
+    return '<div class="opp'+(o===cur&&!g.over?' active':'')+(o.out?' isout':'')+'" data-pid="'+o.id+'">'
       +'<div class="who"><span class="name">'+o.name+'</span>'+chips(o)+'</div>'
       +'<div class="row">'+o.hand.map(v=>g.over?cardHTML(v,'xs'):cardHTML(null,'xs')).join('')
       +(kn!=null&&!o.out&&!g.over?'<span class="known">手札は'+tileHTML(kn)+'</span>':'')+'</div>'
@@ -606,7 +657,7 @@ function showInfo(g, title, text, cards){
   if(HEAD) return Promise.resolve();
   return new Promise(res=>{
     const el=openLayer('sheet','<h2>'+title+'</h2>'+(text?'<p>'+text+'</p>':'')+'<div class="cards">'
-      +cards.map(c=>'<figure>'+cardHTML(c.v,'md',{cls:c.gone?'gone':''})+'<figcaption>'+(c.cap||CARDS[c.v].s)+'</figcaption></figure>').join('')
+      +cards.map(c=>'<figure>'+cardHTML(c.v,'md',{cls:'turn'+(c.gone?' gone':'')})+'<figcaption>'+(c.cap||CARDS[c.v].s)+'</figcaption></figure>').join('')
       +'</div><div class="btns"><button class="btn pri" id="xOk" type="button">わかった</button></div>');
     el.querySelector('#xOk').onclick=()=>{ closeLayer('sheet'); res(); };
   });
@@ -618,7 +669,7 @@ function showTurn(g, p, c, lines, cards){
     const el=openLayer('sheet','<h2>'+p.name+'の番</h2>'
       +(t?'<div class="vs"><span>'+p.name+'</span><i aria-label="から">→</i><span>'+t.name+'</span></div>':'')
       +'<div class="cards"><figure>'+cardHTML(c,'md')+'<figcaption>出した札</figcaption></figure>'
-      +(cards||[]).map(x=>'<figure>'+cardHTML(x.v,'md',{cls:x.gone?'gone':''})+'<figcaption>'+x.cap+'</figcaption></figure>').join('')
+      +(cards||[]).map(x=>'<figure>'+cardHTML(x.v,'md',{cls:'turn'+(x.gone?' gone':'')})+'<figcaption>'+x.cap+'</figcaption></figure>').join('')
       +'</div><ul class="res">'+lines.map(l=>'<li>'+l+'</li>').join('')+'</ul>'
       +'<div class="btns"><button class="btn pri" id="xOk" type="button">OK</button></div>'
       +(out?'<div class="btns"><button class="btn" id="xAuto" type="button">最後まで自動で進める</button></div>':''));
