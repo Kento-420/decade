@@ -245,7 +245,7 @@ async function rebirthOrOut(g, t){
 }
 function needsTarget(g, p, v){
   if(v===4 || v===7 || (v===1 && budCount(g)<2)) return false;
-  if(!g.players.some(o=>!o.out && o!==p && !o.guard)) return false;
+  if(!g.players.some(o=>!o.out && o!==p)) return false;
   if((v===1||v===5||v===9) && g.deck.length===0) return false;
   return true;
 }
@@ -308,19 +308,29 @@ async function resolve(g, p, c){
   if(v===1 && budCount(g)<2){ seal('効果なし','mute'); await pose(g,300); return false; }
   if(v===4){ p.guard=true; seal(CARDS[4].s); log(g,p.name+'は次の番まで守られる。'); await pose(g,300); return false; }
   if(v===7){ p.sage=true; seal(CARDS[7].s); log(g,p.name+'は次の番、3枚から選べる。'); await pose(g,300); return false; }
-  const valid=g.players.filter(o=>!o.out && o!==p && !o.guard);
-  if(!valid.length){ seal('効果なし','mute'); log(g,'相手は守られている。'); await pose(g,300); return false; }
+  /* 守られている相手も指名できる。その場合は何も起きない（交換したくないときの逃げ道にもなる） */
+  const others=g.players.filter(o=>!o.out && o!==p), open=others.filter(o=>!o.guard);
+  if(!others.length){ seal('効果なし','mute'); await pose(g,300); return false; }
   if((v===1||v===5||v===9) && g.deck.length===0){ seal('効果なし','mute'); await pose(g,300); return false; }
-  const others=g.players.filter(o=>!o.out && o!==p);
   let t;
-  if(valid.length===1 && (p.cpu || others.length===1)) t=valid[0];
-  else if(p.cpu) t=cpuTarget(g,p,v,valid);
-  else t=await ask(g,{kind:'target',valid:valid.map(o=>o.id),q:'だれに使うか選ぶ',ok:id=>g.players[id].name+'に使う'}).then(id=>g.players[id]);
+  if(others.length===1) t=others[0];
+  else if(p.cpu){
+    const shy = v===8 && p.hand[0].v>=6 && !open.some(o=>p.known[o.id]>p.hand[0].v);
+    const guarded=others.filter(o=>o.guard);
+    t = !open.length || (shy && guarded.length) ? guarded[rnd(guarded.length)] : cpuTarget(g,p,v,open);
+  }
+  else t=await ask(g,{kind:'target',valid:others.map(o=>o.id),q:'だれに使うか選ぶ',ok:id=>g.players[id].name+'に使う'+(g.players[id].guard?'（守られている）':'')}).then(id=>g.players[id]);
   /* だれに */
   UI.to=t.id; UI.focus=[p.id,t.id]; UI.cap=null; seal(CARDS[v===1?9:v].s);
   await pose(g,620);
   if(p.cpu) await tap(g);
   seal(null);
+  if(t.guard){
+    UI.stamps[t.id]={t:CARDS[4].s,k:'gold',temp:true}; seal('無効','mute');
+    log(g, t.name+'は守られていて、何も起きなかった。');
+    await pose(g,500);
+    return true;
+  }
   if(v===2){
     const guess = p.cpu ? cpuGuess(g,p,t) : await ask(g,{kind:'guess',t:t});
     UI.mode='side'; UI.claim=guess;
