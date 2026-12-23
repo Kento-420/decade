@@ -61,6 +61,8 @@ header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--
 .say{align-self:center;background:var(--card);border-radius:14px;padding:5px 12px;font-weight:900;font-size:16px;line-height:1.3;box-shadow:0 1px 3px rgba(0,0,0,.25);position:relative;max-width:150px}
 .say::before{content:"";position:absolute;left:-6px;top:50%;margin-top:-6px;border:6px solid transparent;border-right-color:var(--card);border-left:0}
 .say.re{background:var(--acc);color:#fff}
+/* 言い終わったひとことは、返事が出たら小さく薄くなる */
+.say.past{animation:none!important;opacity:.45;font-size:12px;padding:3px 9px;box-shadow:none}
 .say.re::before{border-right-color:var(--acc)}
 @media (prefers-reduced-motion:no-preference){
   .t.flip,.t.drop{animation:turn .75s ease-out}
@@ -551,7 +553,7 @@ function voice(p, beat){
   if(beat.by===p){
     if(beat.pick!=null) return '<span class="say">これ！</span>';
     if(beat.to && beat.stage===1) return '<span class="say">'+beat.to.name+'！</span>';
-    if(beat.say && (beat.stage>=2 || (beat.done && !beat.to))) return '<span class="say">'+(beat.to?beat.to.name+'、':'')+beat.say+'</span>';
+    if(beat.say && (beat.stage>=2 || (beat.done && !beat.to))) return '<span class="say'+(beat.done&&beat.to?' past':'')+'">'+(beat.to?beat.to.name+'、':'')+beat.say+'</span>';
     if(beat.done && p.out) return '<span class="say re">'+T.out+'…</span>';
     return '';
   }
