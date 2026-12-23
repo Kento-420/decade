@@ -30,8 +30,9 @@ header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--
 
 /* 人 */
 .p{display:block;width:100%;text-align:left;background:none;border:0;padding:5px 0 7px;border-bottom:1px solid rgba(43,38,29,.13);transition:opacity .2s}
-.p.off{opacity:.38}
-.p.out .ln{opacity:.45}
+.p.off{opacity:.5}
+.p.out .pn{opacity:.5}
+.p.out.off{opacity:1}
 .pn{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;line-height:1.3;min-height:20px}
 .pn i{width:9px;height:9px;border-radius:50%;background:transparent;flex:none}
 .p.turn .pn i,#me.turn .pn i{background:var(--acc)}
@@ -41,6 +42,7 @@ header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--
 .hd,.pl{display:flex;align-items:flex-end;gap:4px}
 .hd{padding-right:10px;border-right:1px solid rgba(43,38,29,.2);min-height:44px}
 .hd:empty{display:none}
+.p:not(.pos-left):not(.pos-right) .hd{min-width:80px}
 .pl{flex-wrap:wrap}
 .p.can{outline:2px dashed var(--acc);outline-offset:-2px;padding:6px;border-radius:8px;border-bottom-color:transparent;padding-left:6px}
 .p.can.sel{outline-style:solid;background:rgba(157,47,43,.1)}
@@ -85,7 +87,7 @@ header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--
 .p.pos-right{grid-area:right}
 .p.pos-left .pn,.p.pos-right .pn{flex-wrap:wrap;row-gap:0}
 .p.pos-left .pn small,.p.pos-right .pn small{flex-basis:100%;padding-left:15px;line-height:1.3}
-.p.pos-left .ln,.p.pos-right .ln{flex-direction:column;align-items:flex-start;gap:7px;min-height:150px}
+.p.pos-left .ln,.p.pos-right .ln{flex-direction:column;align-items:flex-start;gap:7px;min-height:96px}
 .p.pos-left .hd,.p.pos-right .hd{border-right:0;padding-right:0;min-height:0}
 .p.pos-left .say,.p.pos-right .say{align-self:flex-start;font-size:14px;max-width:104px;padding:4px 9px}
 .p.pos-left .say::before,.p.pos-right .say::before{display:none}
@@ -109,15 +111,17 @@ header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--
 /* 自分 */
 #me{margin-top:auto;padding-top:14px;display:flex;flex-direction:column;gap:8px;transition:opacity .2s}
 #me.off>.pn,#me.off>.ln,#me.off>.hand{opacity:.38}
-.q{font-size:18px;font-weight:900;text-align:center;line-height:1.35}
+.q{font-size:18px;font-weight:900;text-align:center;line-height:25px;min-height:25px}
+.q.fxq{font-size:13.5px;font-weight:700}
+.hand.mine{width:230px;margin:0 auto;justify-content:flex-start}
 .hand{display:flex;gap:14px;justify-content:center;align-items:flex-end;padding-top:8px}
-.card{flex:none;display:block;width:120px;aspect-ratio:3/4;border-radius:10px;background:#6b6455 center top/cover;border:0;padding:0;position:relative;box-shadow:0 3px 8px rgba(0,0,0,.4);transition:transform .12s}
+.card{flex:none;display:block;width:108px;aspect-ratio:3/4;border-radius:10px;background:#6b6455 center top/cover;border:0;padding:0;position:relative;box-shadow:0 3px 8px rgba(0,0,0,.4);transition:transform .12s}
 .card b{position:absolute;left:-6px;top:-6px;min-width:36px;height:36px;border-radius:18px;background:var(--card);color:var(--ink);display:grid;place-items:center;font-size:23px;font-weight:900;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .card u{position:absolute;left:0;right:0;bottom:0;text-decoration:none;text-align:center;background:rgba(20,18,14,.82);color:#fff;font-weight:700;font-size:15px;padding:2px 0 3px;border-radius:0 0 10px 10px}
 .card.sel{transform:translateY(-6px);box-shadow:0 0 0 4px var(--acc),0 10px 18px rgba(0,0,0,.4)}
 .card.dim{opacity:.5}
 .card.back{background-image:url(assets/back.jpg)}
-.three .card{width:100px}
+.three .card{width:96px}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px 7px;padding:4px 4px 0}
 .grid .card{width:100%;border-radius:6px}
 .grid .card b{min-width:24px;height:24px;font-size:15px;left:-4px;top:-4px}
@@ -127,7 +131,9 @@ header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--
 .fx{text-align:center;font-size:13px;min-height:20px;color:var(--ink)}
 .btn{width:100%;min-height:52px;border-radius:26px;border:0;font-weight:900;font-size:17px;background:var(--acc);color:#fff}
 .btn.sub{min-height:44px;background:transparent;border:1.5px solid rgba(43,38,29,.35);color:var(--ink);font-weight:700;font-size:14px}
-.btn.nx{display:grid;place-items:center;background:transparent;border:2px solid var(--acc);color:var(--acc)}
+.btn{position:sticky;bottom:8px;z-index:5}
+#over .btn{position:static}
+.btn.nx{background:var(--bg)!important;display:grid;place-items:center;background:transparent;border:2px solid var(--acc);color:var(--acc)}
 .away{visibility:hidden}
 .ghost.duel b{position:absolute;left:-6px;top:-6px;min-width:30px;height:30px;border-radius:15px;background:var(--card);color:var(--ink);display:grid;place-items:center;font-weight:900;font-size:19px;line-height:1}
 .ghost{position:fixed;z-index:20;border-radius:6px;background:#6b6455 center top/cover;box-shadow:0 8px 18px rgba(0,0,0,.5);pointer-events:none}
@@ -600,18 +606,19 @@ function render(){
     body='<div class="hand'+(a.cards.length>2?' three':'')+'">'+a.cards.map((v,i)=>big(v,(a.sel===v&&a.si===i?'sel':'tap'),'data-v="'+v+'" data-si="'+i+'"',true)).join('')+'</div>';
   }else if(!me.out){
     const play = a && a.kind==='play';
-    body='<div class="hand">'+me.hand.map((v,i)=>big(v,(play?(a.sel===v&&a.si===i?'sel':'tap'):'')+(a&&!play?' dim':'')+(beat&&beat.to===me&&beat.pick===i?' pick':'')+(beat&&beat.duel&&(beat.by===me||beat.to===me)?' away':''),'data-v="'+v+'" data-si="'+i+'"'+(play?'':' data-z="'+v+'"'),play)).join('')+'</div>';
+    body='<div class="hand mine">'+me.hand.map((v,i)=>big(v,(play?(a.sel===v&&a.si===i?'sel':'tap'):'')+(a&&!play?' dim':'')+(beat&&beat.to===me&&beat.pick===i?' pick':'')+(beat&&beat.duel&&(beat.by===me||beat.to===me)?' away':''),'data-v="'+v+'" data-si="'+i+'"'+(play?'':' data-z="'+v+'"'),play)).join('')+'</div>';
   }
   if(a){
     const ok = a.sel!=null, hero = a.kind==='play' && a.sel===10;
     const isCard = ok && (a.kind==='play'||a.kind==='open'||a.kind==='guess');
-    foot = '<div class="fx">'+(isCard && a.kind!=='guess' ? CARDS[a.sel].fx : '')+'</div>'
-      + (ok && !hero ? '<button type="button" class="btn" id="ok">'+(a.kind==='play' ? L(a.sel)+' を出す' : a.ok(a.sel))+'</button>' : '<div class="btn" style="visibility:hidden"></div>');
+    foot = (ok && !hero ? '<button type="button" class="btn" id="ok">'+(a.kind==='play' ? L(a.sel)+' を出す' : a.ok(a.sel))+'</button>' : '<div class="btn" style="visibility:hidden"></div>');
   }else if(UI.next){
-    foot='<div class="fx"></div><div class="btn nx">つぎへ</div>';
+    foot='<div class="btn nx">つぎへ</div>';
+  }else{
+    foot='<div class="btn" style="visibility:hidden"></div>';
   }
   setHTML(box,'<div class="pn"><i></i>あなた<small>'+words(me)+'</small></div><div class="ln"><span class="pl">'+line(me,beat)+'</span>'+voice(me,beat)+'</div>'
-    +(a?'<div class="q">'+a.q+'</div>':'')+body+foot);
+    +'<div class="q'+(a&&a.sel!=null&&(a.kind==='play'||a.kind==='open')?' fxq':'')+'">'+(a ? (a.sel!=null&&(a.kind==='play'||a.kind==='open') ? CARDS[a.sel].fx : a.q) : '')+'</div>'+body+foot);
   settle(beat);
 }
 /* めくる動きは出た瞬間の1回だけ */
