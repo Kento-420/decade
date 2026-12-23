@@ -164,11 +164,7 @@ nav button{font-size:12px;color:var(--sub);letter-spacing:.08em}
 .row2{display:flex;gap:8px}
 .box .hint{font-size:12px;color:var(--sub);margin-top:8px;line-height:1.6}
 .row2 .btn{flex:1}
-.lvs{display:flex;gap:4px;justify-content:center}
-.lvs button{flex:1;max-width:38px;height:38px;border:1px solid rgba(207,171,94,.45);border-radius:4px;font-family:var(--lat);font-size:15px;color:var(--sub)}
-.lvs button.on{background:rgba(207,171,94,.22);color:var(--gold2);border-color:var(--gold)}
-.lvs button.cur{background:linear-gradient(180deg,#e2c480,#b8924a);color:#231805;border-color:transparent}
-.lvn{font-family:var(--lat);color:var(--gold2);font-size:16px;letter-spacing:.06em}
+.box .row2.lv .btn{height:42px;font-size:14px;width:auto;flex:1}
 </style>
 </head>
 <body>
@@ -231,7 +227,7 @@ function newState(seats, level){
   const order=deck.slice().reverse().map(c=>c.v).join(' ');
   const players=seats.map((s,i)=>({id:i,name:s.name,cpu:!!s.cpu,pid:s.pid||null,lv:s.lv,hand:[deck.pop()],discard:[],out:false,guard:false,sage:false,auto:false,known:{},nots:[]}));
   const g={players,deck,rebirth:deck.pop(),turn:rnd(players.length),log:[],over:false,result:null,tok:0,aid:0,gateN:0,ask:null,gate:null,order};
-  g.multi = players.filter(p=>!p.cpu).length>1; g.level = level==null ? 5 : level;
+  g.multi = players.filter(p=>!p.cpu).length>1; g.level = level==null ? 3 : level;
   return g;
 }
 function log(g, s){ g.log.push(s); }
@@ -843,8 +839,10 @@ const ls = HEAD ? null : store(()=>localStorage), ss = HEAD ? null : store(()=>s
 const rid = n => { let s=''; for(let i=0;i<n;i++) s+='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[rnd(32)]; return s; };
 const cleanRoom = s => String(s||'').toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,'').slice(0,12);
 const cleanName = s => String(s||'').replace(/[\s<>&"']/g,'').slice(0,8);
-let nSel=3, lvSel=5, myName='', roomDraft='', homeMsg='';
-const lvRow = (cur,attr) => '<p>CPUの強さ　<b class="lvn">Lv.'+cur+'</b></p><div class="lvs">'+[1,2,3,4,5,6,7,8,9].map(i=>'<button type="button" class="'+(i<=cur?'on':'')+(i===cur?' cur':'')+'" '+attr+'="'+i+'">'+i+'</button>').join('')+'</div>';
+let nSel=3, lvSel=3, myName='', roomDraft='', homeMsg='';
+/* 画面で選ぶのは3段階。中身の Lv（1〜9）のうち、勝率の差がほぼ等間隔になる 1・3・9 を使う */
+const LVS=[[1,'よわい'],[3,'ふつう'],[9,'つよい']];
+const lvRow = (cur,attr) => '<p>CPUの強さ</p><div class="row2 lv">'+LVS.map(x=>'<button type="button" class="btn '+(x[0]===cur?'go':'next')+'" '+attr+'="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
 const levelHTML = () => lvRow(lvSel,'data-lv');
 function soloSeats(n){ return [{name:'あなた'}].concat(CONFIG.cpuNames.slice(0,n).map(x=>({name:x,cpu:true}))); }
 function startSolo(){ leaveRoom(); MY=0; run(soloSeats(nSel),null,null,lvSel); }
@@ -854,7 +852,7 @@ function showStart(){
     +'<div class="sep"></div><p>友達と遊ぶ（2〜4人）</p><input class="inp" id="nm" maxlength="8" placeholder="なまえ" value="'+esc(myName)+'"><input class="inp" id="rm" maxlength="12" placeholder="合言葉（6〜12文字）" value="'+esc(roomDraft)+'">'
     +(homeMsg?'<p class="msg">'+homeMsg+'</p>':'')+'<div class="row2"><button type="button" class="btn next" id="make">部屋を作る</button><button type="button" class="btn next" id="join">部屋に入る</button></div><p class="hint">作る人が合言葉を決めて、みんなに伝える。空のまま「作る」を押すと、合言葉を自動で決める。</p>','start home');
   el.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{ nSel=+b.dataset.n; el.querySelectorAll('[data-n]').forEach(x=>x.classList.toggle('sel',x===b)); });
-  el.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{ lvSel=+b.dataset.lv; ls.set('dc-lv9',lvSel); showStart(); });
+  el.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{ lvSel=+b.dataset.lv; ls.set('dc-lv3',lvSel); showStart(); });
   el.querySelector('#go').onclick=startSolo;
   el.querySelector('#rm').oninput=e=>{ const v=cleanRoom(e.target.value); if(v!==e.target.value) e.target.value=v; roomDraft=v; };
   el.querySelector('#nm').oninput=e=>{ myName=cleanName(e.target.value); };
@@ -1022,7 +1020,7 @@ function startRoom(){
   const seats=lobby.players.map(x=>({name:x.name,pid:x.pid}));
   const used=new Set(seats.map(s=>s.name));
   CONFIG.cpuNames.filter(n=>!used.has(n)).slice(0,lobby.total-seats.length).forEach(n=>seats.push({name:n,cpu:true}));
-  MY=0; run(seats,null,null,lobby.level||5);
+  MY=0; run(seats,null,null,lobby.level||3);
 }
 /* --- 部屋に入った人 --- */
 function beGuest(p,c,gen){
@@ -1058,7 +1056,7 @@ function showLobby(){
       +(cpu>0?'<div><span>CPU × '+cpu+'</span><small>空いた席</small></div>':'')+'</div>';
     if(net.role==='host'){
       h+='<p>ぜんぶで何人で遊ぶか（足りない席はCPU）</p><div class="cnt">'+[2,3,4].map(n=>'<button type="button" data-t="'+n+'" class="'+(n===v.total?'sel':'')+'"'+(n<v.players.length?' disabled':'')+'>'+n+'</button>').join('')+'</div>'
-        +(v.total>v.players.length?lvRow(lobby.level||5,'data-ll'):'')
+        +(v.total>v.players.length?lvRow(lobby.level||3,'data-ll'):'')
         +(lobby.players.every(x=>x.ready)?'<button type="button" class="btn go" id="start">はじめる</button>':'<div class="btn off">全員の準備OKを待っている</div>');
     }else{
       const me=v.players[v.me];
@@ -1112,7 +1110,7 @@ if(!HEAD){
   $('#bNew').onclick=showMenu; $('#bRules').onclick=showRules; $('#bLog').onclick=showLog;
   addEventListener('resize',()=>{ if(VS && EL) render(); });
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden && net.role==='guest' && net.status==='up' && !(net.conn&&net.conn.open)){ try{ net.conn&&net.conn.close(); }catch(e){} } });
-  lvSel=Math.max(1,Math.min(9,+(ls.get('dc-lv9')||5)))||5;
+  lvSel=+(ls.get('dc-lv3')||3); if(!LVS.some(x=>x[0]===lvSel)) lvSel=3;
   myName=cleanName(ss.get('dc-name')||ls.get('dc-name')||''); roomDraft=cleanRoom(ls.get('dc-room'))||rid(6);
   unit();
   const urlRoom=cleanRoom(new URLSearchParams(location.search).get('room'));
