@@ -61,9 +61,9 @@ header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--
 .say.re{background:var(--acc);color:#fff}
 .say.re::before{border-right-color:var(--acc)}
 @media (prefers-reduced-motion:no-preference){
-  .t.big{animation:turn .4s ease-out}
+  .t.big{animation:turn .75s ease-out}
   @keyframes turn{from{transform:perspective(500px) rotateY(90deg) scale(.7)}to{transform:none}}
-  .say{animation:pop .25s .15s ease-out both}
+  .say{animation:pop .45s .1s ease-out both}
   @keyframes pop{from{transform:scale(.5);opacity:0}}
 }
 
@@ -85,6 +85,7 @@ header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--
 .p.pos-left .hd,.p.pos-right .hd{border-right:0;padding-right:0;min-height:0}
 .p.pos-left .say,.p.pos-right .say{align-self:flex-start;font-size:14px;max-width:104px;padding:4px 9px}
 .p.pos-left .say::before,.p.pos-right .say::before{display:none}
+.p.pos-left .say,.p.pos-right .say{white-space:normal}
 .p.pos-left .t.big,.p.pos-right .t.big{margin-left:0}
 .p.pos-left.can::after,.p.pos-right.can::after{position:static;transform:none;display:inline-block;margin-top:6px}
 .p.turn .pn,#me.turn>.pn{font-size:15px}
@@ -234,7 +235,7 @@ function rebirthOrOut(g, t, ev){
 async function turn(g, p){
   p.guard=false; g.ev=null;
   render();
-  if(p.cpu) await sleep(700); alive(g,g.tok);
+  if(p.cpu) await sleep(1000); alive(g,g.tok);
   if(p.sage){
     p.sage=false;
     const n=Math.min(3,g.deck.length), opts=[];
@@ -247,7 +248,7 @@ async function turn(g, p){
     p.hand.push(g.deck.pop());
   }
   render();
-  if(p.cpu) await sleep(900); alive(g,g.tok);
+  if(p.cpu) await sleep(1300); alive(g,g.tok);
   const c = p.cpu ? cpuChoose(g,p) : await ask(g,{kind:'play',q:'出す札をえらぶ'});
   p.hand.splice(p.hand.indexOf(c),1);
   p.discard.push(c); p.nots=[];
@@ -258,9 +259,9 @@ async function turn(g, p){
   /* 相手の番：まず「何を出したか」だけ見せて待つ。相手に使う札なら、そのあと「だれに・どうなったか」を見せてもう一度待つ */
   if(p.cpu && needsTarget(g,p,c)){ render(); await next(g); }
   await resolve(g,p,c,ev);
-  ev.done=true;
+  ev.done=true; ev.stage=3;
   render();
-  if(c===8 && ev.to && ev.say==='交換') await swapFx(g, p, ev.to);
+  if(c===8 && ev.to) await swapFx(g, p, ev.to);
   /* 相手の番はかならず、自分の番は相手に何かしたときだけ、タップを待つ */
   if(p.cpu || ev.to) await next(g);
 }
@@ -271,6 +272,8 @@ function needsTarget(g, p, c){
   if((c===1||c===5||c===9) && g.deck.length===0) return false;
   return true;
 }
+/* 1つずつ：だれに → 何と言ったか → どうなったか。それぞれタップで進む */
+async function step(g, ev, n){ ev.stage=n; if(HEAD) return; render(); await next(g); }
 async function resolve(g, p, c, ev){
   if(c===1 && budCount(g)<2){ ev.say='なにも起きない'; return; }
   if(c===4){ p.guard=true; ev.say='守る'; log(g,p.name+'は次の番まで守られる。'); return; }
@@ -284,33 +287,43 @@ async function resolve(g, p, c, ev){
   else if(p.cpu) t=cpuTarget(g,p,c,valid);
   else t=await ask(g,{kind:'target',c:c,valid:valid.map(o=>o.id),q:'だれに使う？',ok:id=>g.players[id].name+' に使う'}).then(id=>g.players[id]);
   ev.to=t;
+  if(p.cpu) await step(g,ev,1);
   if(c===2){
     const guess = p.cpu ? cpuGuess(g,p,t) : await ask(g,{kind:'guess',t:t,q:t.name+'の手札はどれ？',ok:v=>'「'+L(v)+'」と言う'});
+    ev.say=guess+' '+CARDS[guess].n+'？';
+    await step(g,ev,2);
     const hit = t.hand[0]===guess;
-    ev.say=guess+' '+CARDS[guess].n+'？'; ev.re=hit?'当たり…':'ちがう';
+    ev.re=hit?'当たり…':'ちがう';
     log(g, p.name+'は'+t.name+'の手札を'+L(guess)+'と宣言。'+(hit?'当たり。':'はずれ。'));
     if(hit){ if(guess===10) rebirthOrOut(g,t,ev); else eliminate(g,t,ev); }
     else if(!t.nots.includes(guess)) t.nots.push(guess);
   }else if(c===3){
+    ev.say='手札を見せて';
+    await step(g,ev,2);
     p.known[t.id]=t.hand[0];
-    ev.say='見せて';
     log(g, p.name+'は'+t.name+'の手札を見た。');
   }else if(c===5){
+    ev.say='1枚引いて、1枚捨てて';
+    await step(g,ev,2);
     t.hand.push(g.deck.pop()); shuffle(t.hand);
     const i = p.cpu ? rnd(2) : await ask(g,{kind:'blind',t:t,q:'どちらを捨てさせる？',ok:i=>(i?'右':'左')+'の札を捨てさせる'});
     const d=t.hand.splice(i,1)[0];
     t.discard.push(d); t.nots=[];
     for(const o of g.players) if(o!==t && o.known[t.id]===d) delete o.known[t.id];
-    ev.say='1枚捨てて'; ev.drop=t.discard.length-1;
+    ev.drop=t.discard.length-1;
     log(g, t.name+'は1枚引き、'+L(d)+'を捨てさせられた。');
     if(d===10) rebirthOrOut(g,t,ev);
   }else if(c===6){
+    ev.say='勝負';
+    await step(g,ev,2);
     const a=p.hand[0], b=t.hand[0];
     const loser = a<b ? [p] : b<a ? [t] : [p,t];
-    ev.say='勝負'; if(loser.length===1) ev.loser=loser[0];
+    if(loser.length===1) ev.loser=loser[0];
     log(g, p.name+'と'+t.name+'が手札をくらべた。');
     loser.forEach(x=>eliminate(g,x,ev));
   }else if(c===8){
+    ev.say='交換';
+    await step(g,ev,2);
     const a=p.hand[0], b=t.hand[0];
     p.hand[0]=b; t.hand[0]=a; { const x=p.nots; p.nots=t.nots; t.nots=x; }
     for(const o of g.players){
@@ -321,17 +334,18 @@ async function resolve(g, p, c, ev){
       if(kt!=null) o.known[p.id]=kt;
     }
     p.known[t.id]=a; t.known[p.id]=b;
-    ev.say='交換';
     log(g, p.name+'と'+t.name+'が手札を交換した。');
   }else{
     /* 9 皇帝、または2枚目の 1 少年：1枚引かせ、2枚を見て1枚捨てさせる */
+    ev.say='1枚引いて、手札を見せて';
+    await step(g,ev,2);
     t.hand.push(g.deck.pop());
     let d;
     if(p.cpu) d = t.hand.includes(10) ? 10 : Math.max(...t.hand);
     else d = await ask(g,{kind:'open',cards:t.hand.slice(),q:'どちらを捨てさせる？',ok:v=>L(v)+' を捨てさせる'});
     t.hand.splice(t.hand.indexOf(d),1);
     t.discard.push(d); t.nots=[];
-    ev.say='1枚捨てて'; ev.drop=t.discard.length-1;
+    ev.drop=t.discard.length-1;
     log(g, t.name+'は手札を見せ、'+L(d)+'を捨てさせられた。');
     if(d===10){ if(c===9) eliminate(g,t,ev); else rebirthOrOut(g,t,ev); }
     else for(const o of g.players) if(o!==t) o.known[t.id]=t.hand[0];
@@ -360,7 +374,7 @@ async function swapFx(g, p, t){
       {transform:'translate(0,0) scale(1.15)', offset:0},
       {transform:'translate('+(dx/2+side*46)+'px,'+dy/2+'px) scale('+((1+sc)/2*1.2)+')', offset:.5},
       {transform:'translate('+dx+'px,'+dy+'px) scale('+sc+')', offset:1}
-    ],{duration:950,easing:'ease-in-out',fill:'forwards'}).finished;
+    ],{duration:1500,easing:'ease-in-out',fill:'forwards'}).finished;
   };
   try{ await Promise.all([move(ga,ra,rb,1), move(gb,rb,ra,-1)]); }catch(e){}
   ga.remove(); gb.remove();
@@ -472,17 +486,22 @@ function line(p, beat){
   return p.discard.map((v,k)=>thumb(v, k===cur?'big':k===drop?'drop':'')).join('');
 }
 function voice(p, beat){
-  if(!beat || !beat.done) return '';
-  if(beat.by===p && beat.say) return '<span class="say">'+(beat.to?beat.to.name+'、':'')+beat.say+'</span>';
-  if(beat.to===p && beat.re && beat.loser!==beat.by) return '<span class="say re">'+beat.re+'</span>';
-  if(beat.loser===p || (beat.by===p && p.out)) return '<span class="say re">'+T.out+'…</span>';
+  if(!beat) return '';
+  if(beat.by===p){
+    if(beat.to && beat.stage===1) return '<span class="say">'+beat.to.name+'！</span>';
+    if(beat.say && (beat.stage>=2 || (beat.done && !beat.to))) return '<span class="say">'+(beat.to?beat.to.name+'、':'')+beat.say+'</span>';
+    if(beat.done && p.out) return '<span class="say re">'+T.out+'…</span>';
+    return '';
+  }
+  if(!beat.done) return '';
+  if(beat.to===p && beat.re) return '<span class="say re">'+beat.re+'</span>';
   return '';
 }
 function render(){
   if(HEAD || !S) return;
   const g=S, me=g.players[0], cur=g.players[g.turn], a=UI.ask, ev=g.ev;
   const beat = !a && ev ? ev : null;
-  const lit = beat ? [beat.by, beat.done ? beat.to : null] : null;
+  const lit = beat ? [beat.by, beat.stage>=1 ? beat.to : null] : null;
   const pickT = a && a.kind==='target';
   /* 卓を囲む席。自分（下）→ 左 → 上 → 右 の時計まわりに番が回る */
   const opps=g.players.slice(1), seats = opps.length===1 ? ['top'] : opps.length===2 ? ['left','right'] : ['left','top','right'];
