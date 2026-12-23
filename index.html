@@ -99,8 +99,19 @@ header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--
 .fx{text-align:center;font-size:13px;min-height:20px;color:var(--ink)}
 .btn{width:100%;min-height:52px;border-radius:26px;border:0;font-weight:900;font-size:17px;background:var(--acc);color:#fff}
 .btn.sub{min-height:44px;background:transparent;border:1.5px solid rgba(43,38,29,.35);color:var(--ink);font-weight:700;font-size:14px}
-.nx{text-align:center;font-size:13px;color:var(--sub);padding:8px 0 2px}
-@media (prefers-reduced-motion:no-preference){ .nx{animation:blink 1s ease-in-out infinite alternate} @keyframes blink{from{opacity:.35}} }
+.nx{text-align:center;padding:6px 0 0}
+.nx span{display:inline-block;padding:9px 22px;border-radius:99px;border:2px solid var(--acc);color:var(--acc);font-weight:900;font-size:15px}
+.ghost{position:fixed;z-index:20;border-radius:6px;background:#6b6455 center top/cover;box-shadow:0 8px 18px rgba(0,0,0,.5);pointer-events:none}
+.card.tap{box-shadow:0 0 0 3px var(--acc),0 3px 8px rgba(0,0,0,.4)}
+.p.can{position:relative}
+.p.can::after{content:"タップ";position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:5px 14px;border-radius:99px;background:var(--acc);color:#fff;font-weight:900;font-size:13px}
+.p.can.sel::after{content:"えらんだ";background:var(--ink)}
+@media (prefers-reduced-motion:no-preference){
+  .card.tap,.p.can:not(.sel)::after,.nx span{animation:tapme .9s ease-in-out infinite alternate}
+  @keyframes tapme{from{filter:brightness(1)}to{filter:brightness(1.25);box-shadow:0 0 0 6px rgba(157,47,43,.35)}}
+  .grid .card.tap{animation:none}
+}
+
 
 /* 重ねる面 */
 #over{position:fixed;inset:0;background:rgba(30,26,20,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
@@ -227,6 +238,7 @@ async function turn(g, p){
   await resolve(g,p,c,ev);
   ev.done=true;
   render();
+  if(c===8 && ev.to && ev.say==='交換') await swapFx(g, p, ev.to);
   /* 相手の番はかならず、自分の番は相手に何かしたときだけ、タップを待つ */
   if(p.cpu || ev.to) await next(g);
 }
@@ -304,6 +316,35 @@ async function resolve(g, p, c, ev){
   }
 }
 
+/* 交換：2人の手札が、目の前で入れかわる */
+function handEl(p){ return HEAD ? null : p.id===0 ? document.querySelector('#me .hand .card') : document.querySelector('.p[data-o="'+p.id+'"] .hd .t'); }
+async function swapFx(g, p, t){
+  if(HEAD || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const A=handEl(p), B=handEl(t);
+  if(!A || !B) return;
+  const ra=A.getBoundingClientRect(), rb=B.getBoundingClientRect();
+  /* 自分の札だけ表、相手の札は裏のまま動く。p はいま t の元の札を、t は p の元の札を持っている */
+  const ghost=(r, v, mine)=>{
+    const d=document.createElement('div');
+    d.className='ghost';
+    d.style.cssText='left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px;background-image:url('+(mine?CARDS[v].img:'assets/back.jpg')+')';
+    document.body.appendChild(d); return d;
+  };
+  const ga=ghost(ra, t.hand[0], p.id===0), gb=ghost(rb, p.hand[0], t.id===0);
+  A.style.visibility=B.style.visibility='hidden';
+  const move=(el, from, to, side)=>{
+    const dx=to.left+to.width/2-(from.left+from.width/2), dy=to.top+to.height/2-(from.top+from.height/2), sc=to.width/from.width;
+    return el.animate([
+      {transform:'translate(0,0) scale(1.15)', offset:0},
+      {transform:'translate('+(dx/2+side*46)+'px,'+dy/2+'px) scale('+((1+sc)/2*1.2)+')', offset:.5},
+      {transform:'translate('+dx+'px,'+dy+'px) scale('+sc+')', offset:1}
+    ],{duration:950,easing:'ease-in-out',fill:'forwards'}).finished;
+  };
+  try{ await Promise.all([move(ga,ra,rb,1), move(gb,rb,ra,-1)]); }catch(e){}
+  ga.remove(); gb.remove();
+  A.style.visibility=B.style.visibility='';
+  alive(g,g.tok);
+}
 function finish(g){
   const al=g.players.filter(p=>!p.out);
   if(al.length<=1){ g.over=true; g.result={type:'last',winners:al}; return true; }
@@ -429,7 +470,7 @@ function render(){
       : kn!=null && o.hand.length===1 ? thumb(kn, showSeen?'big seen':'seen')
       : o.hand.map((v,k)=>back(o===cur&&o.hand.length===2&&k===1?'new':'')).join('');
     const inner='<span class="pn"><i></i>'+o.name+'<small>'+words(o)+'</small></span><span class="ln"><span class="hd">'+hd+'</span><span class="pl">'+line(o,beat)+'</span>'+voice(o,beat)+'</span>';
-    return can ? '<button type="button" class="'+cls+'" data-pid="'+o.id+'">'+inner+'</button>' : '<div class="'+cls+'">'+inner+'</div>';
+    return can ? '<button type="button" class="'+cls+'" data-o="'+o.id+'" data-pid="'+o.id+'">'+inner+'</button>' : '<div class="'+cls+'" data-o="'+o.id+'">'+inner+'</div>';
   }).join(''));
   const n=g.deck.length;
   setHTML($('#table'), '<span class="deck n'+Math.min(n,2)+(n<=3?' low':'')+'"><b>山札 '+n+'</b></span><span class="reb'+(g.rebirth==null?' gone':'')+'"><span></span><b>'+T.rebirth+'</b></span>');
@@ -439,14 +480,14 @@ function render(){
   let body='', foot='';
   if(a && a.kind==='guess'){
     const un=unseen(g,me);
-    body='<div class="grid">'+Object.keys(CARDS).map(v=>big(+v,(a.sel===+v?'sel':''),'data-v="'+v+'"'+(un[v]>0?'':' disabled'),true)).join('')+'</div>';
+    body='<div class="grid">'+Object.keys(CARDS).map(v=>big(+v,(a.sel===+v?'sel':'tap'),'data-v="'+v+'"'+(un[v]>0?'':' disabled'),true)).join('')+'</div>';
   }else if(a && a.kind==='blind'){
-    body='<div class="hand">'+[0,1].map(i=>'<button type="button" class="card back'+(a.sel===i?' sel':'')+'" data-v="'+i+'"></button>').join('')+'</div>';
+    body='<div class="hand">'+[0,1].map(i=>'<button type="button" class="card back'+(a.sel===i?' sel':' tap')+'" data-v="'+i+'"></button>').join('')+'</div>';
   }else if(a && a.kind==='open'){
-    body='<div class="hand'+(a.cards.length>2?' three':'')+'">'+a.cards.map((v,i)=>big(v,(a.sel===v&&a.si===i?'sel':''),'data-v="'+v+'" data-si="'+i+'"',true)).join('')+'</div>';
+    body='<div class="hand'+(a.cards.length>2?' three':'')+'">'+a.cards.map((v,i)=>big(v,(a.sel===v&&a.si===i?'sel':'tap'),'data-v="'+v+'" data-si="'+i+'"',true)).join('')+'</div>';
   }else if(!me.out){
     const play = a && a.kind==='play';
-    body='<div class="hand">'+me.hand.map((v,i)=>big(v,(play&&a.sel===v&&a.si===i?'sel':'')+(a&&!play?' dim':''),'data-v="'+v+'" data-si="'+i+'"'+(play?'':' data-z="'+v+'"'),play)).join('')+'</div>';
+    body='<div class="hand">'+me.hand.map((v,i)=>big(v,(play?(a.sel===v&&a.si===i?'sel':'tap'):'')+(a&&!play?' dim':''),'data-v="'+v+'" data-si="'+i+'"'+(play?'':' data-z="'+v+'"'),play)).join('')+'</div>';
   }
   if(a){
     const ok = a.sel!=null, hero = a.kind==='play' && a.sel===10;
@@ -454,7 +495,7 @@ function render(){
     foot = '<div class="fx">'+(isCard && a.kind!=='guess' ? CARDS[a.sel].fx : '')+'</div>'
       + (ok && !hero ? '<button type="button" class="btn" id="ok">'+(a.kind==='play' ? L(a.sel)+' を出す' : a.ok(a.sel))+'</button>' : '<div class="btn" style="visibility:hidden"></div>');
   }else if(UI.next){
-    foot='<div class="nx">タップでつぎへ</div>';
+    foot='<div class="nx"><span>▶ 画面をタップ</span></div>';
   }
   setHTML(box,'<div class="pn"><i></i>あなた<small>'+words(me)+'</small></div><div class="ln"><span class="pl">'+line(me,beat)+'</span>'+voice(me,beat)+'</div>'
     +(a?'<div class="q">'+a.q+'</div>':'')+body+foot);
