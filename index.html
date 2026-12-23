@@ -154,6 +154,10 @@ nav button{font-size:12px;color:var(--sub);letter-spacing:.08em}
 .mem .ok small{color:var(--gold2)}
 .code{font-family:var(--lat);font-size:24px;letter-spacing:.2em;color:var(--gold2)}
 .box>*{flex:none}
+#over.peek{background:rgba(5,12,14,.42);align-items:flex-end}
+#over.peek .box{background:rgba(6,16,18,.92);border:1px solid rgba(207,171,94,.35);border-radius:10px;padding:16px}
+.brt{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:12px}
+.brt input{flex:1;accent-color:var(--gold);height:28px}
 #over.home{align-items:flex-start}
 #over.home .box{max-height:none;gap:11px}
 #over.home .icon{width:76px;height:76px;border-radius:17px}
@@ -171,7 +175,7 @@ nav button{font-size:12px;color:var(--sub);letter-spacing:.08em}
 </head>
 <body>
 <div id="app">
-  <header><h1>DECADE</h1><nav><button id="bLog" type="button">記録</button><button id="bRules" type="button">遊び方</button><button id="bNew" type="button">新しく</button></nav></header>
+  <header><h1>DECADE</h1><nav><button id="bLog" type="button">記録</button><button id="bRules" type="button">遊び方</button><button id="bNew" type="button">メニュー</button></nav></header>
   <div id="seats"></div>
   <div id="stage"></div>
   <section id="me">
@@ -862,7 +866,8 @@ function showStart(){
   const el=openOver('<div class="icon"></div><p class="ttl">'+CONFIG.title+'</p><p>手札は1枚。自分の番に1枚引いて、どちらかを出す。<br>最後まで残った人の勝ち。</p>'
     +'<p>ひとりで遊ぶ（相手の人数）</p><div class="cnt">'+[1,2,3].map(n=>'<button type="button" data-n="'+n+'" class="'+(n===nSel?'sel':'')+'">'+n+'</button>').join('')+'</div>'+levelHTML()+'<button type="button" class="btn go" id="go">はじめる</button>'
     +'<div class="sep"></div><p>友達と遊ぶ（2〜4人）</p><input class="inp" id="nm" maxlength="8" placeholder="なまえ" value="'+esc(myName)+'"><input class="inp" id="rm" maxlength="12" placeholder="合言葉（6〜12文字）" value="'+esc(roomDraft)+'">'
-    +(homeMsg?'<p class="msg">'+homeMsg+'</p>':'')+'<div class="row2"><button type="button" class="btn next" id="make">部屋を作る</button><button type="button" class="btn next" id="join">部屋に入る</button></div><p class="hint">作る人が合言葉を決めて、みんなに伝える。空のまま「作る」を押すと、合言葉を自動で決める。</p>','start home');
+    +(homeMsg?'<p class="msg">'+homeMsg+'</p>':'')+'<div class="row2"><button type="button" class="btn next" id="make">部屋を作る</button><button type="button" class="btn next" id="join">部屋に入る</button></div><p class="hint">作る人が合言葉を決めて、みんなに伝える。空のまま「作る」を押すと、合言葉を自動で決める。</p><div class="sep"></div>'+brightHTML(),'start home');
+  brightBind(el);
   el.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{ nSel=+b.dataset.n; el.querySelectorAll('[data-n]').forEach(x=>x.classList.toggle('sel',x===b)); });
   el.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{ lvSel=+b.dataset.lv; ls.set('dc-lv3',lvSel); showStart(); });
   el.querySelector('#go').onclick=startSolo;
@@ -878,8 +883,21 @@ function showStart(){
   el.querySelector('#make').onclick=room('host');
   el.querySelector('#join').onclick=room('guest');
 }
+/* 背景の明るさ（0〜100、50 が元の色）。端末ごとに覚える */
+let bright=50;
+function setBright(v, keep){
+  bright=Math.max(0,Math.min(100,+v||0));
+  const m = bright<=50 ? .5+bright/50*.5 : 1+(bright-50)/50*1.1;
+  const mix = rgb => 'rgb('+rgb.map(x=>Math.min(255,Math.round(x*m))).join(',')+')';
+  const r=document.documentElement.style;
+  r.setProperty('--felt',mix([20,50,55])); r.setProperty('--felt2',mix([10,27,30]));
+  if(keep) ls.set('dc-bright',String(bright));
+}
+const brightHTML = () => '<p>背景の明るさ</p><div class="brt"><span>暗</span><input type="range" id="brt" min="0" max="100" step="5" value="'+bright+'"><span>明</span></div>';
+const brightBind = el => { const b=el.querySelector('#brt'); if(b){ b.oninput=()=>setBright(b.value,true); } };
 function showMenu(){
-  const el=openOver('<h2>'+(net.room?'部屋を出ますか':'いまの勝負をやめますか')+'</h2><button type="button" class="btn go" id="y">'+(net.room?'部屋を出る':'やめて最初の画面へ')+'</button><button type="button" class="btn next" id="x">つづける</button>');
+  const el=openOver('<h2>メニュー</h2>'+brightHTML()+'<div class="sep"></div><button type="button" class="btn next" id="y">'+(net.room?'部屋を出る':'やめてホームへ')+'</button><button type="button" class="btn go" id="x">勝負にもどる</button>','peek');
+  brightBind(el);
   el.querySelector('#y').onclick=()=>{ leaveRoom(true); gameId++; S=null; VS=null; showStart(); };
   el.querySelector('#x').onclick=closeOver;
 }
@@ -1144,7 +1162,7 @@ if(!HEAD){
   $('#bNew').onclick=showMenu; $('#bRules').onclick=showRules; $('#bLog').onclick=showLog;
   addEventListener('resize',()=>{ if(VS && EL) render(); });
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden && net.role==='guest' && net.status==='up' && !(net.conn&&net.conn.open)){ try{ net.conn&&net.conn.close(); }catch(e){} } });
-  pace=!!ls.get('dc-pace'); lvSel=+(ls.get('dc-lv3')||3); if(!LVS.some(x=>x[0]===lvSel)) lvSel=3;
+  pace=!!ls.get('dc-pace'); setBright(ls.get('dc-bright')==null?50:ls.get('dc-bright')); lvSel=+(ls.get('dc-lv3')||3); if(!LVS.some(x=>x[0]===lvSel)) lvSel=3;
   myName=cleanName(ss.get('dc-name')||ls.get('dc-name')||''); roomDraft=cleanRoom(ls.get('dc-room'))||rid(6);
   unit();
   const urlRoom=cleanRoom(new URLSearchParams(location.search).get('room'));
