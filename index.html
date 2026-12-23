@@ -56,7 +56,7 @@ nav button{font-size:12px;color:var(--sub);letter-spacing:.08em}
 .lbl{position:fixed;transform:translate(-50%,0);font-size:10.5px;color:var(--sub);letter-spacing:.08em;white-space:nowrap;pointer-events:none}
 .lbl b{font-family:var(--lat);font-size:13px;color:var(--ink);margin-left:3px}
 .lbl.low b{color:#ff9d93}
-#cap{position:fixed;left:0;right:0;text-align:center;pointer-events:none;transition:opacity .3s;opacity:0}
+#cap{position:fixed;left:0;right:0;padding:0 14px;text-align:center;pointer-events:none;transition:opacity .3s;opacity:0}
 #cap.show{opacity:1}
 #cap b{display:block;font-size:19px;font-weight:800;letter-spacing:.18em;text-indent:.18em}
 #cap span{display:block;font-size:12.5px;color:var(--sub);margin-top:1px}
@@ -750,7 +750,8 @@ function render(){
     pair0:{x:cx-56*U,y:cy+44*U,w:98*U,rot:-3,n:22,m:13}, pair1:{x:cx+56*U,y:cy+44*U,w:98*U,rot:3,n:22,m:13}
   };
   const tri=(k,n)=>({x:cx+(k-(n-1)/2)*104*U,y:cy,w:94*U,rot:(k-(n-1)/2)*3,n:21,m:12});
-  const dk={x:st.l+24*U, y:st.b-58*U}, rb={x:st.r-30*U, y:st.b-52*U};
+  /* 山札と転生札は、卓の左上にまとめて置く（出た札の名前と効果の文に重ならない場所） */
+  const dk={x:st.l+26*U, y:st.t+30*U}, rb={x:st.l+34*U, y:st.t+30*U+28*U+20+24*U};
   const P={};
   vs.deck.forEach((id,i)=>{ P[id]={x:dk.x+i*.45,y:dk.y-i*.7,w:W.deck,face:false,z:i}; });
   vs.pool.forEach(c=>{ if(c.v!=null) paint(c.id,c.v); P[c.id]={x:dk.x,y:dk.y,w:W.deck,face:false,z:50}; });
