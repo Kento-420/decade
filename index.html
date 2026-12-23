@@ -6,15 +6,16 @@
 <title>DECADE</title>
 <link rel="icon" href="assets/icon-180.png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
-<meta name="theme-color" content="#15171c">
+<meta name="theme-color" content="#ddd6c4">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
-/* 削ぎ落とした版。決まりは3つだけ：
-   1. 札は白、ほかは暗い平らな面。数字がいちばん大きい。
-   2. 金色は「いま自分が押せるもの」と「番の人」だけ。
-   3. 画面の上の1行が、いまやること／いま起きたことを言う。 */
-:root{color-scheme:dark;--bg:#15171c;--panel:#1e2129;--line:#363a47;--ink:#f2eee4;--sub:#a5a193;--acc:#e3bb5c;--accink:#2a1f06;--warn:#e8776e;--card:#f6f1e3;--cardink:#1d1a14;
+/* 紙で遊ぶときの卓をそのまま。
+   ・あるのは札と名前だけ。枠は作らない。
+   ・出した札は、出した人の前に左から並ぶ。いま出た札だけ大きい。
+   ・起きたことは、その人の「ひとこと」で分かる。説明文は出さない。
+   ・色は1つ（えんじ）：番の人のしるし・押せるもの・受けた側のひとこと。 */
+:root{color-scheme:light;--bg:#ddd6c4;--ink:#2b261d;--sub:#7b7362;--acc:#9d2f2b;--card:#fbf8ef;
   --font:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;--display:"Shippori Mincho","Hiragino Mincho ProN",serif}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box}
@@ -22,116 +23,107 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-weight:500;font-size:15px;line-height:1.5;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-#app{max-width:480px;min-height:100%;margin:0 auto;padding:10px 14px 14px;display:flex;flex-direction:column;gap:10px}
+#app{max-width:480px;min-height:100%;margin:0 auto;padding:8px 16px 12px;display:flex;flex-direction:column;gap:6px}
 header{display:flex;align-items:baseline;gap:14px}
-h1{font-family:var(--display);font-size:20px;letter-spacing:.12em;margin:0;flex:1}
-header button{background:none;border:0;padding:6px 0;font-size:12.5px;color:var(--sub);text-decoration:underline;text-underline-offset:3px}
+h1{font-family:var(--display);font-size:18px;letter-spacing:.12em;margin:0;flex:1}
+header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--sub);text-decoration:underline;text-underline-offset:3px}
 
-/* いまの面 */
-#now{background:var(--panel);border-radius:14px;padding:10px 12px;min-height:130px;display:flex;align-items:center;gap:14px;border:2px solid transparent}
-#now.me{border-color:var(--acc)}
-#now.beat{background:#262a35;border-color:var(--ink)}
-#now .pic{flex:none;width:82px;aspect-ratio:3/4;border-radius:8px;background-size:cover;background-position:center top;position:relative;box-shadow:0 4px 12px rgba(0,0,0,.5)}
-#now .pic b{position:absolute;left:-7px;top:-7px;width:28px;height:28px;border-radius:50%;background:var(--card);color:var(--cardink);display:grid;place-items:center;font-weight:900;font-size:17px;line-height:1}
-#now .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-#now .who{font-size:13.5px;color:var(--sub);font-weight:700}
-#now .who b{color:var(--warn)}
-#now .what{font-size:19px;font-weight:900;line-height:1.35}
-#now .fxl{font-size:13px;color:var(--ink)}
-#now .hint{font-size:12.5px;color:var(--acc);font-weight:700}
-#now .res{font-size:17px;font-weight:900;line-height:1.45;color:var(--ink)}
-#now .res.bad{color:var(--warn)}
-.row.off,#me.off>.top,#me.off>.hand{opacity:.4}
-.row,#me{transition:opacity .2s}
+/* 人 */
+.p{display:block;width:100%;text-align:left;background:none;border:0;padding:5px 0 7px;border-bottom:1px solid rgba(43,38,29,.13);transition:opacity .2s}
+.p.off{opacity:.38}
+.p.out .ln{opacity:.45}
+.pn{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;line-height:1.3;min-height:20px}
+.pn i{width:9px;height:9px;border-radius:50%;background:transparent;flex:none}
+.p.turn .pn i,#me.turn .pn i{background:var(--acc)}
+.p.turn .pn,#me.turn>.pn{color:var(--acc)}
+.pn small{font-weight:500;font-size:11.5px;color:var(--sub)}
+.ln{display:flex;align-items:flex-end;gap:10px;min-height:46px}
+.hd,.pl{display:flex;align-items:flex-end;gap:4px}
+.hd{padding-right:10px;border-right:1px solid rgba(43,38,29,.2);min-height:44px}
+.hd:empty{display:none}
+.pl{flex-wrap:wrap}
+.p.can{outline:2px dashed var(--acc);outline-offset:1px;border-radius:8px;border-bottom-color:transparent;padding-left:6px}
+.p.can.sel{outline-style:solid;background:rgba(157,47,43,.1)}
+
+/* 札 */
+.t{flex:none;display:block;width:33px;aspect-ratio:3/4;border-radius:4px;background:#6b6455 center top/cover;position:relative;box-shadow:0 1px 3px rgba(0,0,0,.45);padding:0;border:0}
+.t b{position:absolute;left:-3px;top:-3px;min-width:17px;height:17px;padding:0 3px;border-radius:9px;background:var(--card);color:var(--ink);display:grid;place-items:center;font-weight:900;font-size:11.5px;line-height:1;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.t.back{background-image:url(assets/back.jpg)}
+.t.new{transform:translateY(-6px)}
+.t.big{width:68px;border-radius:7px;box-shadow:0 6px 14px rgba(0,0,0,.45);margin-left:4px}
+.t.big b{left:-6px;top:-6px;min-width:28px;height:28px;border-radius:14px;font-size:18px}
+.t.big u{position:absolute;left:0;right:0;bottom:0;text-decoration:none;text-align:center;background:rgba(20,18,14,.82);color:#fff;font-weight:700;font-size:13px;padding:1px 0 2px;border-radius:0 0 7px 7px}
+.t.drop{box-shadow:0 0 0 3px var(--acc);width:46px}
+.t.seen{box-shadow:0 0 0 3px var(--acc)}
+/* ひとこと */
+.say{align-self:center;background:var(--card);border-radius:14px;padding:5px 12px;font-weight:900;font-size:16px;line-height:1.3;box-shadow:0 1px 3px rgba(0,0,0,.25);position:relative;max-width:150px}
+.say::before{content:"";position:absolute;left:-6px;top:50%;margin-top:-6px;border:6px solid transparent;border-right-color:var(--card);border-left:0}
+.say.re{background:var(--acc);color:#fff}
+.say.re::before{border-right-color:var(--acc)}
 @media (prefers-reduced-motion:no-preference){
-  #now .pic{animation:pop .28s ease-out}
+  .t.big{animation:turn .4s ease-out}
+  @keyframes turn{from{transform:perspective(500px) rotateY(90deg) scale(.7)}to{transform:none}}
+  .say{animation:pop .25s .15s ease-out both}
+  @keyframes pop{from{transform:scale(.5);opacity:0}}
 }
-/* 相手は1人1行 */
-#rows{display:flex;flex-direction:column;gap:6px}
-.row{display:grid;grid-template-columns:74px auto 1fr;align-items:center;gap:8px;background:var(--panel);border:2px solid transparent;border-radius:12px;padding:6px 10px;min-height:50px;text-align:left;width:100%}
-div.row{cursor:default}
-.row .nm{font-weight:700;display:flex;flex-direction:column;gap:2px;line-height:1.2}
-.row .tags{display:flex;gap:3px;flex-wrap:wrap}
-.row .hd{display:flex;gap:4px;align-items:center}
-.row .dc{display:flex;gap:4px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
-.row.act{border-color:var(--acc)}
-.row.tgt{border-color:var(--warn)}
-.row.out{opacity:.45}
-.row.can{border-color:var(--acc);border-style:dashed;cursor:pointer}
-.row.sel{border-style:solid;background:#2c2817}
-.row.no{opacity:.5}
-.tag{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:99px;border:1px solid var(--sub);color:var(--sub);white-space:nowrap}
-.tag.g{border-color:var(--acc);color:var(--acc)}
-.tag.x{border-color:var(--warn);color:var(--warn)}
 
-/* 札：白い面に大きい数字 */
-.c{flex:none;display:inline-grid;place-items:center;width:26px;height:34px;border-radius:5px;background:var(--card);color:var(--cardink);font-weight:900;font-size:17px;line-height:1;border-top:4px solid var(--h,#999)}
-.c.back{background:#3a3f4e url(assets/back.jpg) center/cover;border:1px solid #8a7440;color:transparent}
-.c.new{box-shadow:0 0 0 2px var(--acc)}
-.c.big{width:auto;height:34px;padding:0 8px;gap:5px;grid-auto-flow:column;font-size:17px;box-shadow:0 0 0 2px var(--ink)}
-.c.big i{font-style:normal;font-size:12px;font-weight:700}
-.c.seen{box-shadow:0 0 0 2px var(--acc)}
-.none{font-size:11.5px;color:var(--sub)}
-#mid{display:flex;justify-content:center;gap:16px;font-size:12px;color:var(--sub)}
-#mid b{color:var(--ink);font-size:15px}
-#mid .low b{color:var(--warn)}
+/* 卓のまんなか：山札と転生札 */
+#table{display:flex;justify-content:center;align-items:center;gap:22px;padding:12px 0 8px}
+.deck{position:relative;width:44px;aspect-ratio:3/4;border-radius:5px;background:url(assets/back.jpg) center/cover;box-shadow:2px 2px 0 #4a4436,4px 4px 0 #3b362b,5px 6px 6px rgba(0,0,0,.4)}
+.deck.n0{background:none;box-shadow:inset 0 0 0 2px rgba(43,38,29,.25)}
+.deck.n1{box-shadow:0 1px 3px rgba(0,0,0,.45)}
+.deck b,.reb b{position:absolute;left:50%;bottom:-20px;transform:translateX(-50%);font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap}
+.deck.low b{color:var(--acc)}
+.reb{position:relative;width:44px;aspect-ratio:3/4}
+.reb span{position:absolute;inset:0;border-radius:5px;background:url(assets/back.jpg) center/cover;transform:rotate(90deg) scale(.9);box-shadow:0 1px 3px rgba(0,0,0,.45)}
+.reb.gone span{background:none;box-shadow:inset 0 0 0 2px rgba(43,38,29,.25)}
 
 /* 自分 */
-#me{margin-top:auto;background:var(--panel);border-radius:14px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px;border:2px solid transparent}
-#me.act{border-color:var(--acc)}
-#me.tgt{border-color:var(--warn)}
-#me .top{display:flex;align-items:center;gap:8px;min-height:34px}
-#me .top .nm{font-weight:700}
-#me .top .dc{flex:1;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
-.hand{display:flex;gap:12px;justify-content:center}
-.card{width:118px;border-radius:10px;background:var(--card);color:var(--cardink);border:0;padding:0;overflow:hidden;display:flex;flex-direction:column;text-align:center;transition:transform .12s}
-.card .art{display:block;width:100%;aspect-ratio:3/4;background-size:cover;background-position:center top;position:relative}
-.card .n{position:absolute;left:5px;top:5px;width:34px;height:34px;border-radius:50%;background:var(--card);color:var(--cardink);display:grid;place-items:center;font-size:22px;font-weight:900;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.5)}
-.card .nm{position:absolute;left:0;right:0;bottom:0;padding:2px 0 3px;background:rgba(14,14,18,.8);color:#fff;font-size:14px;font-weight:700}
-.card .fx{display:block;padding:5px 5px 7px;font-size:10.5px;line-height:1.4;color:#3d382c;min-height:42px}
-.card.can{box-shadow:0 0 0 2px var(--acc)}
-.card.sel{transform:translateY(-8px);box-shadow:0 0 0 5px var(--acc)}
-.card.dim{opacity:.55}
-.card.back{aspect-ratio:3/4;background:#3a3f4e url(assets/back.jpg) center/cover;justify-content:flex-end}
-.card.back span{background:rgba(14,14,18,.8);color:#fff;font-weight:700;font-size:15px;padding:3px 0}
-div.card{cursor:default}
-.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.pick{aspect-ratio:3/4;border-radius:7px;border:0;padding:0;background:#3a3f4e center top/cover;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;color:#fff}
-.pick b{position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--card);color:var(--cardink);display:grid;place-items:center;font-size:15px;font-weight:900;line-height:1}
-.pick span{background:rgba(14,14,18,.8);font-size:11px;font-weight:700;padding:1px 0}
-.pick small{position:absolute;right:3px;top:4px;font-size:9.5px;font-weight:700;background:rgba(14,14,18,.75);border-radius:99px;padding:0 5px}
-.pick.sel{box-shadow:0 0 0 4px var(--acc)}
-.pick:disabled{opacity:.28}
-.btn{width:100%;min-height:54px;border-radius:12px;border:0;font-weight:900;font-size:17px;background:var(--acc);color:var(--accink)}
-.btn:disabled{background:#3a3f4e;color:#8a8778}
-.btn.next{background:transparent;border:2px dashed var(--line);color:var(--sub);font-weight:700;font-size:15px}
-.btn.sub{min-height:44px;background:transparent;border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:14px}
-@media (prefers-reduced-motion:no-preference){
-  .c.big{animation:pop .3s ease-out}
-  @keyframes pop{from{transform:scale(.4);opacity:0}}
-}
-/* 重ねる面（はじめる・あそびかた・きろく・結果） */
-#over{position:fixed;inset:0;background:rgba(8,9,12,.82);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+#me{margin-top:auto;padding-top:14px;display:flex;flex-direction:column;gap:8px;transition:opacity .2s}
+#me.off>.pn,#me.off>.ln,#me.off>.hand{opacity:.38}
+.q{font-size:18px;font-weight:900;text-align:center;line-height:1.35}
+.hand{display:flex;gap:14px;justify-content:center;align-items:flex-end;padding-top:8px}
+.card{flex:none;display:block;width:120px;aspect-ratio:3/4;border-radius:10px;background:#6b6455 center top/cover;border:0;padding:0;position:relative;box-shadow:0 3px 8px rgba(0,0,0,.4);transition:transform .12s}
+.card b{position:absolute;left:-6px;top:-6px;min-width:36px;height:36px;border-radius:18px;background:var(--card);color:var(--ink);display:grid;place-items:center;font-size:23px;font-weight:900;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.card u{position:absolute;left:0;right:0;bottom:0;text-decoration:none;text-align:center;background:rgba(20,18,14,.82);color:#fff;font-weight:700;font-size:15px;padding:2px 0 3px;border-radius:0 0 10px 10px}
+.card.sel{transform:translateY(-6px);box-shadow:0 0 0 4px var(--acc),0 10px 18px rgba(0,0,0,.4)}
+.card.dim{opacity:.5}
+.card.back{background-image:url(assets/back.jpg)}
+.three .card{width:100px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px 7px;padding:4px 4px 0}
+.grid .card{width:100%;border-radius:6px}
+.grid .card b{min-width:24px;height:24px;font-size:15px;left:-4px;top:-4px}
+.grid .card u{font-size:10.5px;padding:0 0 1px;border-radius:0 0 6px 6px}
+.grid .card:disabled{opacity:.25}
+.grid .card.sel{transform:none;box-shadow:0 0 0 4px var(--acc)}
+.fx{text-align:center;font-size:13px;min-height:20px;color:var(--ink)}
+.btn{width:100%;min-height:52px;border-radius:26px;border:0;font-weight:900;font-size:17px;background:var(--acc);color:#fff}
+.btn.sub{min-height:44px;background:transparent;border:1.5px solid rgba(43,38,29,.35);color:var(--ink);font-weight:700;font-size:14px}
+.nx{text-align:center;font-size:13px;color:var(--sub);padding:8px 0 2px}
+@media (prefers-reduced-motion:no-preference){ .nx{animation:blink 1s ease-in-out infinite alternate} @keyframes blink{from{opacity:.35}} }
+
+/* 重ねる面 */
+#over{position:fixed;inset:0;background:rgba(30,26,20,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
 #over[hidden]{display:none}
-#over .box{width:100%;max-width:420px;max-height:90vh;overflow:auto;background:var(--panel);border-radius:16px;padding:18px 16px;display:flex;flex-direction:column;gap:12px}
+#over .box{width:100%;max-width:400px;max-height:90vh;overflow:auto;background:var(--card);border-radius:18px;padding:18px 16px;display:flex;flex-direction:column;gap:12px}
 #over h2{margin:0;font-size:21px}
 #over p{margin:0;color:var(--sub);font-size:13.5px}
 .cnt{display:flex;gap:8px}
-.cnt .btn{font-size:15px}
-.rules{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:13px}
-.rules li{display:flex;gap:8px;align-items:center}
+.rules{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px;font-size:13px}
+.rules li{display:flex;gap:10px;align-items:center}
 .rules li span{flex:1}
-.logl{margin:0;padding-left:18px;font-size:13px;display:flex;flex-direction:column;gap:3px;color:var(--ink)}
-.fin{display:flex;flex-direction:column;gap:6px}
+.logl{margin:0;padding-left:18px;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.fin{display:flex;flex-direction:column;gap:10px}
 .fin div{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700}
+.zoom{align-items:center;text-align:center}
+.zoom .card{width:200px}
 </style>
 </head>
 <body>
 <div id="app">
   <header><h1>DECADE</h1><button id="bLog" type="button">きろく</button><button id="bRules" type="button">あそびかた</button><button id="bNew" type="button">新しい勝負</button></header>
   <div id="rows"></div>
-  <div id="mid"></div>
-  <div id="now" aria-live="polite"></div>
+  <div id="table"></div>
   <section id="me"></section>
 </div>
 <div id="over" hidden><div class="box" id="box"></div></div>
@@ -190,18 +182,18 @@ function next(g){
 function eliminate(g, t, ev){
   const h=t.hand.slice();
   t.discard.push(...h); t.hand=[]; t.out=true; t.guard=false; t.sage=false; t.nots=[]; forget(g,t);
-  ev.res.push(t.name+' '+T.out+(h.length?'（手札は '+h.map(L).join('・')+'）':'')); ev.bad=true;
+  ev.re=T.out+'…';
   log(g, t.name+'は'+T.out+'。'+(h.length?'手札は'+h.map(L).join('・')+'。':''));
 }
 function rebirthOrOut(g, t, ev){
   t.discard.push(...t.hand); t.hand=[]; t.nots=[]; forget(g,t);
   if(g.rebirth!=null){
     t.hand=[g.rebirth]; g.rebirth=null;
-    ev.res.push(t.name+'は'+T.rebirth+'で戻った');
+    ev.re='転生！';
     log(g, t.name+'は'+L(10)+'を捨てさせられ、'+T.rebirth+'で戻った。');
   }else{
     t.out=true; t.guard=false; t.sage=false;
-    ev.res.push(t.name+' '+T.out); ev.bad=true;
+    ev.re=T.out+'…';
     log(g, t.name+'は'+L(10)+'を捨てさせられた。'+T.rebirth+'はもうないので'+T.out+'。');
   }
 }
@@ -214,7 +206,7 @@ async function turn(g, p){
     p.sage=false;
     const n=Math.min(3,g.deck.length), opts=[];
     for(let i=0;i<n;i++) opts.push(g.deck.pop());
-    const pick = p.cpu ? Math.max(...opts) : await ask(g,{kind:'open',cards:opts,q:'山札から'+n+'枚。どれを引く？',ok:v=>L(v)+' を引く'});
+    const pick = p.cpu ? Math.max(...opts) : await ask(g,{kind:'open',cards:opts,q:'どれを引く？',ok:v=>L(v)+' を引く'});
     opts.splice(opts.indexOf(pick),1);
     p.hand.push(pick); g.deck.push(...opts); shuffle(g.deck);
     log(g, p.name+'は'+n+'枚から1枚を選んで引いた。');
@@ -246,43 +238,42 @@ function needsTarget(g, p, c){
   return true;
 }
 async function resolve(g, p, c, ev){
-  if(c===1 && budCount(g)<2){ ev.res.push('1枚目なので何も起きない'); return; }
-  if(c===4){ p.guard=true; ev.res.push('次の番まで守られる'); log(g,p.name+'は次の番まで守られる。'); return; }
-  if(c===7){ p.sage=true; ev.res.push('次の番、3枚から選べる'); log(g,p.name+'は次の番、3枚から選べる。'); return; }
+  if(c===1 && budCount(g)<2){ ev.say='なにも起きない'; return; }
+  if(c===4){ p.guard=true; ev.say='守る'; log(g,p.name+'は次の番まで守られる。'); return; }
+  if(c===7){ p.sage=true; ev.say='次は3枚'; log(g,p.name+'は次の番、3枚から選べる。'); return; }
   const valid=g.players.filter(o=>!o.out && o!==p && !o.guard);
-  if(!valid.length){ ev.res.push('相手が守られていて何も起きない'); log(g,'相手は守られている。'); return; }
-  if((c===1||c===5||c===9) && g.deck.length===0){ ev.res.push('山札がないので何も起きない'); return; }
+  if(!valid.length){ ev.say='だれにも使えない'; log(g,'相手は守られている。'); return; }
+  if((c===1||c===5||c===9) && g.deck.length===0){ ev.say='なにも起きない'; return; }
   const others=g.players.filter(o=>!o.out && o!==p);
   let t;
   if(valid.length===1 && (p.cpu || others.length===1)) t=valid[0];
   else if(p.cpu) t=cpuTarget(g,p,c,valid);
-  else t=await ask(g,{kind:'target',c:c,valid:valid.map(o=>o.id),q:L(c)+'を だれに使う？',ok:id=>g.players[id].name+' に使う'}).then(id=>g.players[id]);
+  else t=await ask(g,{kind:'target',c:c,valid:valid.map(o=>o.id),q:'だれに使う？',ok:id=>g.players[id].name+' に使う'}).then(id=>g.players[id]);
   ev.to=t;
   if(c===2){
     const guess = p.cpu ? cpuGuess(g,p,t) : await ask(g,{kind:'guess',t:t,q:t.name+'の手札はどれ？',ok:v=>'「'+L(v)+'」と言う'});
     const hit = t.hand[0]===guess;
-    ev.res.push('「'+L(guess)+'」と宣言 → '+(hit?'当たり！':'はずれ'));
+    ev.say=guess+' '+CARDS[guess].n+'？'; ev.re=hit?'当たり…':'ちがう';
     log(g, p.name+'は'+t.name+'の手札を'+L(guess)+'と宣言。'+(hit?'当たり。':'はずれ。'));
     if(hit){ if(guess===10) rebirthOrOut(g,t,ev); else eliminate(g,t,ev); }
     else if(!t.nots.includes(guess)) t.nots.push(guess);
   }else if(c===3){
     p.known[t.id]=t.hand[0];
-    ev.res.push(p.id===0 ? t.name+'の手札は '+L(t.hand[0]) : t.id===0 ? 'あなたの手札を見られた' : t.name+'の手札を見た');
+    ev.say='見せて';
     log(g, p.name+'は'+t.name+'の手札を見た。');
   }else if(c===5){
     t.hand.push(g.deck.pop()); shuffle(t.hand);
-    const i = p.cpu ? rnd(2) : await ask(g,{kind:'blind',t:t,q:t.name+'が1枚引いた。どちらを捨てさせる？',ok:i=>(i?'右':'左')+'の札を捨てさせる'});
+    const i = p.cpu ? rnd(2) : await ask(g,{kind:'blind',t:t,q:'どちらを捨てさせる？',ok:i=>(i?'右':'左')+'の札を捨てさせる'});
     const d=t.hand.splice(i,1)[0];
     t.discard.push(d); t.nots=[];
     for(const o of g.players) if(o!==t && o.known[t.id]===d) delete o.known[t.id];
-    ev.res.push(t.name+'は1枚引き、'+L(d)+' を捨てた');
+    ev.say='1枚捨てて'; ev.drop=t.discard.length-1;
     log(g, t.name+'は1枚引き、'+L(d)+'を捨てさせられた。');
     if(d===10) rebirthOrOut(g,t,ev);
   }else if(c===6){
     const a=p.hand[0], b=t.hand[0];
     const loser = a<b ? [p] : b<a ? [t] : [p,t];
-    if(p.id===0 || t.id===0) ev.res.push(p.name+' '+a+' と '+t.name+' '+b+' をくらべた');
-    else ev.res.push('手札をくらべた');
+    ev.say='勝負'; if(loser.length===1) ev.loser=loser[0];
     log(g, p.name+'と'+t.name+'が手札をくらべた。');
     loser.forEach(x=>eliminate(g,x,ev));
   }else if(c===8){
@@ -296,17 +287,17 @@ async function resolve(g, p, c, ev){
       if(kt!=null) o.known[p.id]=kt;
     }
     p.known[t.id]=a; t.known[p.id]=b;
-    ev.res.push(p.id===0 ? '手札を交換。'+L(b)+' が来た' : t.id===0 ? '手札を交換。'+L(a)+' が来た' : '手札を交換した');
+    ev.say='交換';
     log(g, p.name+'と'+t.name+'が手札を交換した。');
   }else{
     /* 9 皇帝、または2枚目の 1 少年：1枚引かせ、2枚を見て1枚捨てさせる */
     t.hand.push(g.deck.pop());
     let d;
     if(p.cpu) d = t.hand.includes(10) ? 10 : Math.max(...t.hand);
-    else d = await ask(g,{kind:'open',cards:t.hand.slice(),q:t.name+'の手札2枚。どちらを捨てさせる？',ok:v=>L(v)+' を捨てさせる'});
+    else d = await ask(g,{kind:'open',cards:t.hand.slice(),q:'どちらを捨てさせる？',ok:v=>L(v)+' を捨てさせる'});
     t.hand.splice(t.hand.indexOf(d),1);
     t.discard.push(d); t.nots=[];
-    ev.res.push(t.name+'は1枚引き、'+L(d)+' を捨てた');
+    ev.say='1枚捨てて'; ev.drop=t.discard.length-1;
     log(g, t.name+'は手札を見せ、'+L(d)+'を捨てさせられた。');
     if(d===10){ if(c===9) eliminate(g,t,ev); else rebirthOrOut(g,t,ev); }
     else for(const o of g.players) if(o!==t) o.known[t.id]=t.hand[0];
@@ -400,73 +391,77 @@ function cpuGuess(g, p, t){
 /* ---------- 画面 ---------- */
 const $ = s => document.querySelector(s);
 function setHTML(el, html){ if(el.__h!==html){ el.innerHTML=html; el.__h=html; } }
-const chip = (v,cls) => '<span class="c'+(cls?' '+cls:'')+'" style="--h:'+CARDS[v].hue+'">'+v+'</span>';
-const back = cls => '<span class="c back'+(cls?' '+cls:'')+'"></span>';
-/* 出した札の列。いま出たばかりの1枚だけ、名前つきで大きく */
-function played(p){
-  const g=S, f = g.last && g.last.by===p ? g.last.idx : -1;
-  return p.discard.map((v,k)=> k===f ? '<span class="c big" style="--h:'+CARDS[v].hue+'">'+v+'<i>'+CARDS[v].n+'</i></span>' : chip(v)).join('');
+const img = v => 'style="background-image:url('+CARDS[v].img+')"';
+/* 小さい札。タップすると大きく見られる */
+const thumb = (v,cls) => '<span class="t'+(cls?' '+cls:'')+'" data-z="'+v+'" '+img(v)+'><b>'+v+'</b>'+(cls&&cls.includes('big')?'<u>'+CARDS[v].n+'</u>':'')+'</span>';
+const back = cls => '<span class="t back'+(cls?' '+cls:'')+'"></span>';
+/* 手札の大きさの札 */
+function big(v, cls, attr, tap){
+  const t=tap?'button type="button"':'span', e=tap?'button':'span';
+  return '<'+t+' class="card '+cls+'" '+attr+' '+img(v)+'><b>'+v+'</b><u>'+CARDS[v].n+'</u></'+e+'>';
 }
-function tags(p){
-  return (p.out?'<span class="tag x">'+T.out+'</span>':'')+(p.guard?'<span class="tag g">守られている</span>':'')+(p.sage?'<span class="tag g">次は3枚</span>':'')
-    +(p.out?'':p.nots.map(v=>'<span class="tag">'+v+'ではない</span>').join(''));
+function words(p){
+  return [p.out?T.out:'', p.guard?'守られている':'', p.sage?'次は3枚から':''].concat(p.out?[]:p.nots.map(v=>v+'ではない')).filter(Boolean).join('・');
+}
+/* 出した札の列。左から出した順。いま出た1枚だけ大きい */
+function line(p, beat){
+  const cur = beat && beat.by===p ? beat.idx : -1, drop = beat && beat.done && beat.to===p && beat.drop!=null ? beat.drop : -1;
+  return p.discard.map((v,k)=>thumb(v, k===cur?'big':k===drop?'drop':'')).join('');
+}
+function voice(p, beat){
+  if(!beat || !beat.done) return '';
+  if(beat.by===p && beat.say) return '<span class="say">'+(beat.to?beat.to.name+'、':'')+beat.say+'</span>';
+  if(beat.to===p && beat.re && beat.loser!==beat.by) return '<span class="say re">'+beat.re+'</span>';
+  if(beat.loser===p || (beat.by===p && p.out)) return '<span class="say re">'+T.out+'…</span>';
+  return '';
 }
 function render(){
   if(HEAD || !S) return;
   const g=S, me=g.players[0], cur=g.players[g.turn], a=UI.ask, ev=g.ev;
-  const tgt = ev && ev.done && ev.to ? ev.to : null;
-  /* いまの面：見る場所はここ1か所。出た札の絵と、起きたことを1つずつ */
-  const left = g.players.filter(o=>!o.out).length;
-  const beat = !a && ev ? ev : null;                 /* 出た札を見せている最中 */
+  const beat = !a && ev ? ev : null;
   const lit = beat ? [beat.by, beat.done ? beat.to : null] : null;
-  let tx;
-  if(g.over) tx='<div class="what">勝負あり</div>';
-  else if(a) tx='<div class="who">あなたの番</div><div class="what">'+a.q+'</div><div class="hint">'+(a.kind==='target'?'↑ 上の相手をタップ':'↓ 下の札をタップ')+'</div>';
-  else if(beat && !beat.done) tx='<div class="who">'+beat.by.name+'が出した</div><div class="what"><b>'+L(beat.c)+'</b></div><div class="fxl">'+CARDS[beat.c].fx+'</div>';
-  else if(beat) tx='<div class="who">'+beat.by.name+'：'+L(beat.c)+(beat.to?' → <b>'+beat.to.name+'</b>':'')+'</div><div class="res'+(beat.bad?' bad':'')+'">'+beat.res.join('<br>')+'</div>';
-  else tx='<div class="who">'+cur.name+'の番</div><div class="what">'+(cur===me?'札を引いた':'札をえらんでいる…')+'</div>';
-  const now=$('#now');
-  now.className = !g.over && a ? 'me' : beat ? 'beat' : '';
-  setHTML(now,(beat?'<div class="pic" style="background-image:url('+CARDS[beat.c].img+')"><b>'+beat.c+'</b></div>':'')+'<div class="tx">'+tx+'</div>');
-  /* 相手 */
+  const pickT = a && a.kind==='target';
   setHTML($('#rows'), g.players.slice(1).map(o=>{
-    const can = a && a.kind==='target' && a.valid.includes(o.id), pickT = a && a.kind==='target';
-    const kn = me.known[o.id];
-    const cls = 'row'+(o.out?' out':'')+(!a&&o===cur&&!g.over?' act':'')+(tgt===o?' tgt':'')+(lit&&!lit.includes(o)?' off':'')+(can?' can':'')+(pickT&&!can&&!o.out?' no':'')+(can&&a.sel===o.id?' sel':'');
-    const hd = o.out ? '' : g.over ? o.hand.map(v=>chip(v)).join('')
-      : (kn!=null && o.hand.length===1 ? chip(kn,'seen') : o.hand.map((v,k)=>back(o===cur&&o.hand.length===2&&k===1?'new':'')).join(''));
-    const inner='<span class="nm">'+o.name+'<span class="tags">'+tags(o)+'</span></span><span class="hd">'+hd+'</span><span class="dc">'+(played(o)||'')+'</span>';
+    const can = pickT && a.valid.includes(o.id), kn = me.known[o.id];
+    const cls = 'p'+(o===cur&&!g.over?' turn':'')+(o.out?' out':'')+((lit&&!lit.includes(o))||(pickT&&!can)?' off':'')+(can?' can':'')+(can&&a.sel===o.id?' sel':'');
+    const showSeen = beat && beat.done && beat.c===3 && beat.by===me && beat.to===o;
+    const hd = o.out ? '' : g.over ? o.hand.map(v=>thumb(v)).join('')
+      : kn!=null && o.hand.length===1 ? thumb(kn, showSeen?'big seen':'seen')
+      : o.hand.map((v,k)=>back(o===cur&&o.hand.length===2&&k===1?'new':'')).join('');
+    const inner='<span class="pn"><i></i>'+o.name+'<small>'+words(o)+'</small></span><span class="ln"><span class="hd">'+hd+'</span><span class="pl">'+line(o,beat)+'</span>'+voice(o,beat)+'</span>';
     return can ? '<button type="button" class="'+cls+'" data-pid="'+o.id+'">'+inner+'</button>' : '<div class="'+cls+'">'+inner+'</div>';
   }).join(''));
-  setHTML($('#mid'), g.over ? '' : '<span>のこり <b>'+left+'人</b></span><span class="'+(g.deck.length<=3?'low':'')+'">山札 <b>'+g.deck.length+'</b></span><span>'+T.rebirth+' <b>'+(g.rebirth!=null?'あり':'なし')+'</b></span>');
+  const n=g.deck.length;
+  setHTML($('#table'), '<span class="deck n'+Math.min(n,2)+(n<=3?' low':'')+'"><b>山札 '+n+'</b></span><span class="reb'+(g.rebirth==null?' gone':'')+'"><span></span><b>'+T.rebirth+'</b></span>');
   /* 自分 */
   const box=$('#me');
-  box.className = (cur===me&&!g.over?'act':'')+(tgt===me?' tgt':'')+(lit&&!lit.includes(me)?' off':'');
-  let body='', btn='';
+  box.className = (cur===me&&!g.over?'turn':'')+(lit&&!lit.includes(me)?' off':'');
+  let body='', foot='';
   if(a && a.kind==='guess'){
     const un=unseen(g,me);
-    body='<div class="grid">'+Object.keys(CARDS).map(v=>'<button type="button" class="pick'+(a.sel===+v?' sel':'')+'" style="background-image:url('+CARDS[v].img+')" data-v="'+v+'"'+(un[v]>0?'':' disabled')+'><b>'+v+'</b><span>'+CARDS[v].n+'</span><small>あと'+Math.max(0,un[v])+'</small></button>').join('')+'</div>';
+    body='<div class="grid">'+Object.keys(CARDS).map(v=>big(+v,(a.sel===+v?'sel':''),'data-v="'+v+'"'+(un[v]>0?'':' disabled'),true)).join('')+'</div>';
   }else if(a && a.kind==='blind'){
-    body='<div class="hand">'+[0,1].map(i=>'<button type="button" class="card back can'+(a.sel===i?' sel':'')+'" data-v="'+i+'"><span>'+(i?'右':'左')+'</span></button>').join('')+'</div>';
+    body='<div class="hand">'+[0,1].map(i=>'<button type="button" class="card back'+(a.sel===i?' sel':'')+'" data-v="'+i+'"></button>').join('')+'</div>';
   }else if(a && a.kind==='open'){
-    body='<div class="hand">'+a.cards.map((v,i)=>big(v,'can'+(a.sel===v&&a.si===i?' sel':''),'data-v="'+v+'" data-si="'+i+'"',true)).join('')+'</div>';
+    body='<div class="hand'+(a.cards.length>2?' three':'')+'">'+a.cards.map((v,i)=>big(v,(a.sel===v&&a.si===i?'sel':''),'data-v="'+v+'" data-si="'+i+'"',true)).join('')+'</div>';
   }else if(!me.out){
     const play = a && a.kind==='play';
-    body='<div class="hand">'+me.hand.map((v,i)=>big(v,(play?'can':'')+(play&&a.sel===v&&a.si===i?' sel':'')+(a&&!play?' dim':''),'data-v="'+v+'" data-si="'+i+'"',play)).join('')+'</div>';
+    body='<div class="hand">'+me.hand.map((v,i)=>big(v,(play&&a.sel===v&&a.si===i?'sel':'')+(a&&!play?' dim':''),'data-v="'+v+'" data-si="'+i+'"'+(play?'':' data-z="'+v+'"'),play)).join('')+'</div>';
   }
   if(a){
     const ok = a.sel!=null, hero = a.kind==='play' && a.sel===10;
-    const label = !ok ? ({play:'出す札をタップ',target:'相手をタップ',guess:'札をタップ',blind:'札をタップ',open:'札をタップ'})[a.kind]
-      : hero ? CARDS[10].n+'は出せない' : a.kind==='play' ? L(a.sel)+' を出す' : a.ok(a.sel);
-    btn='<button type="button" class="btn" id="ok"'+(ok&&!hero?'':' disabled')+'>'+label+'</button>';
+    const isCard = ok && (a.kind==='play'||a.kind==='open'||a.kind==='guess');
+    foot = '<div class="fx">'+(isCard && a.kind!=='guess' ? CARDS[a.sel].fx : '')+'</div>'
+      + (ok && !hero ? '<button type="button" class="btn" id="ok">'+(a.kind==='play' ? L(a.sel)+' を出す' : a.ok(a.sel))+'</button>' : '<div class="btn" style="visibility:hidden"></div>');
   }else if(UI.next){
-    btn='<button type="button" class="btn next" id="nx">タップでつぎへ</button>';
+    foot='<div class="nx">タップでつぎへ</div>';
   }
-  setHTML(box,'<div class="top"><span class="nm">あなた</span><span class="tags">'+tags(me)+'</span><span class="dc">'+(played(me)||'<span class="none">出した札はここに並ぶ</span>')+'</span></div>'+body+btn);
+  setHTML(box,'<div class="pn"><i></i>あなた<small>'+words(me)+'</small></div><div class="ln"><span class="pl">'+line(me,beat)+'</span>'+voice(me,beat)+'</div>'
+    +(a?'<div class="q">'+a.q+'</div>':'')+body+foot);
 }
-function big(v, cls, attr, tap){
-  const c=CARDS[v], t=tap?'button type="button"':'div', e=tap?'button':'div';
-  return '<'+t+' class="card '+cls+'" '+attr+'><span class="art" style="background-image:url('+c.img+')"><span class="n">'+v+'</span><span class="nm">'+c.n+'</span></span><span class="fx">'+c.fx+'</span></'+e+'>';
+function zoom(v){
+  const el=openOver('<div class="zoom" style="display:flex;flex-direction:column;gap:12px">'+big(v,'','',false)+'<h2>'+L(v)+'</h2><p>'+CARDS[v].fx+'（'+CARDS[v].c+'枚）</p><button type="button" class="btn sub" id="x">とじる</button></div>');
+  el.querySelector('#x').onclick=closeOver;
 }
 
 function openOver(html){ $('#box').innerHTML=html; $('#over').hidden=false; return $('#box'); }
@@ -482,7 +477,7 @@ function showMenu(){
 }
 function showRules(){
   const el=openOver('<h2>あそびかた</h2><p>自分の番に1枚引いて、2枚のどちらかを出す。出した札の効果が起きる。最後まで残るか、山札がなくなったとき手札の数字がいちばん大きい人の勝ち。</p><ul class="rules">'
-    +Object.keys(CARDS).map(v=>'<li>'+chip(v)+'<b>'+CARDS[v].n+'</b><span>'+CARDS[v].fx+'（'+CARDS[v].c+'枚）</span></li>').join('')+'</ul><button type="button" class="btn sub" id="x">とじる</button>');
+    +Object.keys(CARDS).map(v=>'<li>'+thumb(+v)+'<b>'+CARDS[v].n+'</b><span>'+CARDS[v].fx+'（'+CARDS[v].c+'枚）</span></li>').join('')+'</ul><button type="button" class="btn sub" id="x">とじる</button>');
   el.querySelector('#x').onclick=closeOver;
 }
 function showLog(){
@@ -495,7 +490,7 @@ function showResult(g){
   const w=g.result.winners, me=g.players[0];
   const title = w.length!==1 ? '引き分け' : w[0]===me ? 'あなたの勝ち' : w[0].name+'の勝ち';
   const why = g.result.type==='last' ? 'ほかの全員が'+T.out+'した。' : '山札がなくなり、手札の数字をくらべた。';
-  const el=openOver('<h2>'+title+'</h2><p>'+why+'</p><div class="fin">'+g.players.map(p=>'<div><span>'+p.name+'</span>'+(p.out?'<span class="tag x">'+T.out+'</span>':'<span class="c big" style="--h:'+CARDS[p.hand[0]].hue+'">'+p.hand[0]+'<i>'+CARDS[p.hand[0]].n+'</i></span>')+'</div>').join('')+'</div>'+countHTML()+'<button type="button" class="btn sub" id="x">盤面を見る</button>');
+  const el=openOver('<h2>'+title+'</h2><p>'+why+'</p><div class="fin">'+g.players.map(p=>'<div><span>'+p.name+'</span>'+(p.out?'<span>'+T.out+'</span>':'<span style="display:flex;align-items:center;gap:8px">'+L(p.hand[0])+thumb(p.hand[0])+'</span>')+'</div>').join('')+'</div>'+countHTML()+'<button type="button" class="btn sub" id="x">盤面を見る</button>');
   bindCount(el); el.querySelector('#x').onclick=closeOver;
 }
 
@@ -509,9 +504,13 @@ if(!HEAD){
       const row=e.target.closest('[data-pid]');
       if(row && a.kind==='target'){ a.sel=+row.dataset.pid; render(); return; }
       const c=e.target.closest('[data-v]');
-      if(c && a.kind!=='target'){ a.sel=+c.dataset.v; a.si=c.dataset.si!=null?+c.dataset.si:null; render(); }
+      if(c && a.kind!=='target' && !c.disabled){ a.sel=+c.dataset.v; a.si=c.dataset.si!=null?+c.dataset.si:null; render(); return; }
+      const z=e.target.closest('[data-z]');
+      if(z) zoom(+z.dataset.z);
       return;
     }
+    const z=e.target.closest('[data-z]');
+    if(z){ zoom(+z.dataset.z); return; }
     if(UI.next && !e.target.closest('header')) UI.next();
   });
   $('#bNew').onclick=showMenu; $('#bRules').onclick=showRules; $('#bLog').onclick=showLog;
