@@ -51,7 +51,7 @@ const fails = [], ok = (c, msg) => { if (!c) { fails.push(msg); console.log('  N
     else if (s === 'target') await click('.seat.can'); else if (s === 'guess') await click('.gc:not(:disabled)');
     else if (s === 'cards') await p.evaluate(() => { const e = [...document.querySelectorAll('.cd.tap')].filter((x) => x.querySelector('.num').textContent !== '10'); if (e.length) e[Math.floor(Math.random() * e.length)].click(); });
     return s; };
-  const view = (p) => p.evaluate(() => VS && { me: VS.me, turn: VS.turn, over: VS.over, deck: VS.deck.length, hands: VS.players.map((x) => x.hand.map((c) => c.v)), names: VS.players.map((x) => x.name), log: VS.log.length, res: VS.result });
+  const view = (p) => p.evaluate(() => VS && { tok: VS.tok, me: VS.me, turn: VS.turn, over: VS.over, deck: VS.deck.length, hands: VS.players.map((x) => x.hand.map((c) => c.v)), names: VS.players.map((x) => x.name), log: VS.log.length, res: VS.result });
 
   const A = await open('A'); await sleep(900);
   ok((await st(A)).startsWith('lobby'), 'A が部屋を作って待合にいる');
@@ -87,6 +87,21 @@ const fails = [], ok = (c, msg) => { if (!c) { fails.push(msg); console.log('  N
   if (vc) ok(vc.over && JSON.stringify(vc.res) === JSON.stringify(va.res), 'C も同じ結果を見ている');
   await sleep(2000);
   ok(await st(P.A) === 'over' && await st(P.B) === 'over', '結果の画面が出ている');
+  // 勝負のあと：部屋に入った人も「もう一度」を押せる。全員が押すと同じ席ではじまる
+  const tok = va.tok, ups = ['A', 'B'].concat(cDown ? [] : ['C']);
+  await P.B.click('#again'); await sleep(600);
+  ok((await view(P.A)).over && (await P.A.evaluate(() => VS.again.length)) === 1, 'B の「もう一度」が A に伝わり、まだはじまらない');
+  await P.A.screenshot({ path: '/home/claude/test/on-again.png' });
+  for (const k of ups) if (k !== 'B') await P[k].click('#again');
+  await sleep(2000);
+  const na = await view(P.A), nb = await view(P.B);
+  ok(na && !na.over && na.tok !== tok && nb && nb.tok === na.tok, '全員が押すと新しい勝負がはじまる');
+  ok(na.me === va.me && nb.me === vb.me && na.names.join() === va.names.join(), '席はそのまま');
+  for (let i = 0; i < 2500; i++) { for (const k of ups) { try { await act(P[k]); } catch (e) {} } await sleep(60); const v = await view(P.A).catch(() => null); if (v && v.over) break; }
+  await sleep(2500);
+  ok(await st(P.B) === 'over', '2回目も結果の画面が出る');
+  await P.B.click('#chg'); await sleep(1000);
+  ok((await st(P.A)).startsWith('lobby') && (await st(P.B)).startsWith('lobby'), '部屋に入った人の「変える」で、みんな待合にもどる');
   ok(errs.length === 0, 'ページのエラーなし: ' + errs.slice(0, 3).join(' / '));
   console.log(JSON.stringify({ did, steps, errs: errs.length, fails }));
   await P.A.screenshot({ path: '/home/claude/test/on-A.png' }); await P.B.screenshot({ path: '/home/claude/test/on-B.png' });
