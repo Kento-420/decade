@@ -336,19 +336,27 @@ async function turn(g, p){
     await pose(g,720);
   }
   /* 出す札を決める */
-  const cpuPick=()=>{ const v=cpuChoose(g,p); return p.hand.find(x=>x.v===v).id; };
+  /* 山札の最後の1枚を引いた番は、効果なしで1枚捨てるだけ。そのあと全員で数をくらべる */
+  const last = g.deck.length===0;
+  const cpuPick=()=>{ const v = last ? Math.min(p.hand[0].v,p.hand[1].v) : cpuChoose(g,p); return p.hand.find(x=>x.v===v).id; };
   let cid;
   if(p.cpu){ await sleep(500); live(g); cid=cpuPick(); }
-  else cid=await ask(g,p,{kind:'play',q:'出す札を選ぶ',auto:cpuPick});
+  else cid=await ask(g,p,{kind:'play',q:last?'最後の1枚。捨てる札を選ぶ':'出す札を選ぶ',last,auto:cpuPick});
   const c=p.hand.find(x=>x.id===cid);
   if(p.cpu || g.multi){ UI.lift=c.id; await pose(g,520); }
   /* 卓のまんなかへ */
   p.hand.splice(p.hand.indexOf(c),1);
   p.discard.push(c); p.nots=[]; p.lastPlay=c.v;
   for(const o of g.players) if(o!==p && o.known[p.id]===c.v) delete o.known[p.id];
-  UI.lift=null; UI.stage[c.id]={slot:'main',see:'all'}; UI.cap=c.v;
-  log(g, p.name+'は'+L(c.v)+'を出した。');
+  UI.lift=null; UI.stage[c.id]={slot:'main',see:'all'}; UI.cap=last?null:c.v;
+  log(g, p.name+'は'+L(c.v)+(last?'を捨てた（山札がないので効果は起きない）。':'を出した。'));
   await pose(g,760);
+  if(last){
+    seal('効果なし','mute'); await pose(g,300);
+    await tap(g);
+    resetUI(true); await pose(g,620);
+    return;
+  }
   const nt=needsTarget(g,p,c.v);
   if((p.cpu || g.multi) && nt) await tap(g);
   const acted=await resolve(g,p,c);
@@ -652,7 +660,7 @@ function viewFor(g, me){
     players:g.players.map(p=>({id:p.id,name:p.name,cpu:p.cpu,out:p.out,guard:p.guard,sage:p.sage,auto:p.auto,nots:p.nots.slice(),on:isOn(g,p),hand:p.hand.map(val),discard:p.discard.map(val)})),
     deck:g.deck.map(c=>c.id), pool:(g.sagePool||[]).map(val), rebirth:g.rebirth?g.rebirth.id:null,
     ui:{stage,mode:UI.mode,lift:UI.lift,cap:UI.cap,seal:UI.seal,claim:UI.claim,to:UI.to,focus:UI.focus,stamps:UI.stamps},
-    ask: a ? (a.seat===me ? {aid:a.aid,seat:a.seat,kind:a.kind,q:a.q,ok:a.ok,okMap:a.okMap,ids:a.ids,valid:a.valid,tname:a.tname} : {seat:a.seat,wait:1}) : null,
+    ask: a ? (a.seat===me ? {aid:a.aid,seat:a.seat,kind:a.kind,q:a.q,last:a.last?1:0,ok:a.ok,okMap:a.okMap,ids:a.ids,valid:a.valid,tname:a.tname} : {seat:a.seat,wait:1}) : null,
     gate: g.gate ? {n:g.gate.n,oks:[...g.gate.oks],need:needOk(g)} : null,
     again: g.again||[], againNeed: g.result ? needAgain(g) : [],
     log:g.log};
@@ -720,8 +728,8 @@ function frame(){
     const ok=SEL.sel!=null;
     if(a.kind==='play'){
       const c = ok ? me.hand.find(x=>x.id===SEL.sel) : null, v=c?c.v:null;
-      hint = c ? CARDS[v].fx : a.q;
-      act = !c ? '<div class="btn off">札をタップ</div>' : v===10 ? '<div class="btn off">'+CARDS[10].n+'は出せない</div>' : '<button type="button" class="btn go" id="ok">'+CARDS[v].n+'を出す</button>';
+      hint = c ? (a.last ? '効果は起きない。残した札で数をくらべる' : CARDS[v].fx) : a.q;
+      act = !c ? '<div class="btn off">札をタップ</div>' : v===10 ? '<div class="btn off">'+CARDS[10].n+'は出せない</div>' : '<button type="button" class="btn go" id="ok">'+CARDS[v].n+(a.last?'を捨てる':'を出す')+'</button>';
     }else{
       hint=a.q;
       act = ok ? '<button type="button" class="btn go" id="ok">'+esc(a.kind==='target'?a.okMap[SEL.sel]:a.ok)+'</button>' : '<div class="btn off">'+(a.kind==='target'?'相手をタップ':'札をタップ')+'</div>';
@@ -902,7 +910,7 @@ function showMenu(){
   el.querySelector('#x').onclick=closeOver;
 }
 function showRules(){
-  const el=openOver('<h2>遊び方</h2><p>自分の番に山札から1枚引き、2枚のうち1枚を出す。出した札の効果が起きる。最後まで残るか、山札がなくなったとき手札の数字がいちばん大きい人の勝ち。守られている人を指名してもいいが、何も起きない。</p><p>英雄を捨てさせられた人は、手札を捨てて転生札を引き、勝負に戻る。ただし皇帝に捨てさせられたとき、または転生札がもう使われているときは、戻れずに脱落する。</p><ul class="rules">'
+  const el=openOver('<h2>遊び方</h2><p>自分の番に山札から1枚引き、2枚のうち1枚を出す。出した札の効果が起きる。最後まで残った人の勝ち。山札の最後の1枚を引いた人は、効果なしで1枚捨てるだけ。そのあと残った全員で手札を見せ、数字がいちばん大きい人の勝ち。守られている人を指名してもいいが、何も起きない。</p><p>英雄を捨てさせられた人は、手札を捨てて転生札を引き、勝負に戻る。ただし皇帝に捨てさせられたとき、または転生札がもう使われているときは、戻れずに脱落する。</p><ul class="rules">'
     +Object.keys(CARDS).map(v=>'<li><b>'+v+'</b><em>'+CARDS[v].n+'</em><span>'+CARDS[v].fx+'（'+CARDS[v].c+'枚）</span></li>').join('')+'</ul><button type="button" class="btn next" id="x">とじる</button>');
   el.querySelector('#x').onclick=closeOver;
 }
