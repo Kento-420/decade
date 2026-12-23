@@ -193,8 +193,8 @@ const CONFIG = {
     6:{n:'貴族',s:'対決',c:2,img:'assets/cards/6.jpg',fx:'手札をくらべ、小さいほうが脱落'},
     7:{n:'賢者',s:'選択',c:2,img:'assets/cards/7.jpg',fx:'次の番、3枚から1枚選べる'},
     8:{n:'精霊',s:'交換',c:2,img:'assets/cards/8.jpg',fx:'相手と手札を交換する'},
-    9:{n:'皇帝',s:'公開処刑',c:1,img:'assets/cards/9.jpg',fx:'相手の手札を見て1枚捨てさせる'},
-    10:{n:'英雄',s:'転生',c:1,img:'assets/cards/10.jpg',fx:'出せない。捨てさせられると転生札で戻る'}
+    9:{n:'皇帝',s:'公開処刑',c:1,img:'assets/cards/9.jpg',fx:'相手の手札を見て1枚捨てさせる。英雄を捨てさせたら転生させない'},
+    10:{n:'英雄',s:'転生',c:1,img:'assets/cards/10.jpg',fx:'出せない。捨てさせられると転生札で戻る（皇帝に捨てさせられたときは戻れない）'}
   }
 };
 const HEAD = typeof document==='undefined';
@@ -796,7 +796,7 @@ function showMenu(){
   el.querySelector('#x').onclick=closeOver;
 }
 function showRules(){
-  const el=openOver('<h2>遊び方</h2><p>自分の番に山札から1枚引き、2枚のうち1枚を出す。出した札の効果が起きる。最後まで残るか、山札がなくなったとき手札の数字がいちばん大きい人の勝ち。守られている人を指名してもいいが、何も起きない。</p><ul class="rules">'
+  const el=openOver('<h2>遊び方</h2><p>自分の番に山札から1枚引き、2枚のうち1枚を出す。出した札の効果が起きる。最後まで残るか、山札がなくなったとき手札の数字がいちばん大きい人の勝ち。守られている人を指名してもいいが、何も起きない。</p><p>英雄を捨てさせられた人は、手札を捨てて転生札を引き、勝負に戻る。ただし皇帝に捨てさせられたとき、または転生札がもう使われているときは、戻れずに脱落する。</p><ul class="rules">'
     +Object.keys(CARDS).map(v=>'<li><b>'+v+'</b><em>'+CARDS[v].n+'</em><span>'+CARDS[v].fx+'（'+CARDS[v].c+'枚）</span></li>').join('')+'</ul><button type="button" class="btn next" id="x">とじる</button>');
   el.querySelector('#x').onclick=closeOver;
 }
