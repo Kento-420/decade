@@ -54,6 +54,8 @@ header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--
 .t.big b{left:-6px;top:-6px;min-width:28px;height:28px;border-radius:14px;font-size:18px}
 .t.big u{position:absolute;left:0;right:0;bottom:0;text-decoration:none;text-align:center;background:rgba(20,18,14,.82);color:#fff;font-weight:700;font-size:13px;padding:1px 0 2px;border-radius:0 0 7px 7px}
 .t.drop{box-shadow:0 0 0 3px var(--acc);width:46px}
+.t.pick{box-shadow:0 0 0 3px var(--acc);transform:translateY(-9px);transition:transform .3s}
+.card.pick{box-shadow:0 0 0 5px var(--acc);transform:translateY(-12px)}
 .t.seen{box-shadow:0 0 0 3px var(--acc)}
 /* ひとこと */
 .say{align-self:center;background:var(--card);border-radius:14px;padding:5px 12px;font-weight:900;font-size:16px;line-height:1.3;box-shadow:0 1px 3px rgba(0,0,0,.25);position:relative;max-width:150px}
@@ -61,7 +63,7 @@ header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--
 .say.re{background:var(--acc);color:#fff}
 .say.re::before{border-right-color:var(--acc)}
 @media (prefers-reduced-motion:no-preference){
-  .t.big{animation:turn .75s ease-out}
+  .t.flip,.t.drop{animation:turn .75s ease-out}
   @keyframes turn{from{transform:perspective(500px) rotateY(90deg) scale(.7)}to{transform:none}}
   .say{animation:pop .45s .1s ease-out both}
   @keyframes pop{from{transform:scale(.5);opacity:0}}
@@ -246,9 +248,11 @@ async function turn(g, p){
     log(g, p.name+'は'+n+'枚から1枚を選んで引いた。');
   }else{
     p.hand.push(g.deck.pop());
+    render();
+    await drawFx(g,p);
   }
   render();
-  if(p.cpu) await sleep(1300); alive(g,g.tok);
+  if(p.cpu) await sleep(900); alive(g,g.tok);
   const c = p.cpu ? cpuChoose(g,p) : await ask(g,{kind:'play',q:'出す札をえらぶ'});
   p.hand.splice(p.hand.indexOf(c),1);
   p.discard.push(c); p.nots=[];
@@ -305,8 +309,11 @@ async function resolve(g, p, c, ev){
   }else if(c===5){
     ev.say='1枚引いて、1枚捨てて';
     await step(g,ev,2);
-    t.hand.push(g.deck.pop()); shuffle(t.hand);
+    t.hand.push(g.deck.pop()); render();
+    await drawFx(g,t);
+    shuffle(t.hand); render();
     const i = p.cpu ? rnd(2) : await ask(g,{kind:'blind',t:t,q:'どちらを捨てさせる？',ok:i=>(i?'右':'左')+'の札を捨てさせる'});
+    ev.pick=i; await step(g,ev,2); ev.pick=null;
     const d=t.hand.splice(i,1)[0];
     t.discard.push(d); t.nots=[];
     for(const o of g.players) if(o!==t && o.known[t.id]===d) delete o.known[t.id];
@@ -339,10 +346,13 @@ async function resolve(g, p, c, ev){
     /* 9 皇帝、または2枚目の 1 少年：1枚引かせ、2枚を見て1枚捨てさせる */
     ev.say='1枚引いて、手札を見せて';
     await step(g,ev,2);
-    t.hand.push(g.deck.pop());
+    t.hand.push(g.deck.pop()); render();
+    await drawFx(g,t);
+    ev.open=true; render();
     let d;
-    if(p.cpu) d = t.hand.includes(10) ? 10 : Math.max(...t.hand);
+    if(p.cpu){ await next(g); d = t.hand.includes(10) ? 10 : Math.max(...t.hand); }
     else d = await ask(g,{kind:'open',cards:t.hand.slice(),q:'どちらを捨てさせる？',ok:v=>L(v)+' を捨てさせる'});
+    ev.pick=t.hand.indexOf(d); await step(g,ev,2); ev.pick=null; ev.open=false;
     t.hand.splice(t.hand.indexOf(d),1);
     t.discard.push(d); t.nots=[];
     ev.drop=t.discard.length-1;
@@ -352,6 +362,23 @@ async function resolve(g, p, c, ev){
   }
 }
 
+/* 引く：山札のいちばん上が、その人の手もとへ飛ぶ */
+function handEls(p){ return HEAD ? [] : [...document.querySelectorAll(p.id===0 ? '#me .hand .card' : '.p[data-o="'+p.id+'"] .hd .t')]; }
+async function drawFx(g, p){
+  if(HEAD || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const el=handEls(p).pop(), dk=document.querySelector('.deck');
+  if(!el || !dk) return;
+  const a=dk.getBoundingClientRect(), b=el.getBoundingClientRect();
+  const d=document.createElement('div');
+  d.className='ghost';
+  d.style.cssText='left:'+a.left+'px;top:'+a.top+'px;width:'+a.width+'px;height:'+a.height+'px;background-image:url(assets/back.jpg)';
+  document.body.appendChild(d);
+  el.style.visibility='hidden';
+  const dx=b.left+b.width/2-(a.left+a.width/2), dy=b.top+b.height/2-(a.top+a.height/2), sc=b.width/a.width;
+  try{ await d.animate([{transform:'translate(0,0) scale(1)'},{transform:'translate('+dx*.5+'px,'+(dy*.5-26)+'px) scale('+((1+sc)/2*1.15)+')',offset:.5},{transform:'translate('+dx+'px,'+dy+'px) scale('+sc+')'}],{duration:850,easing:'ease-in-out',fill:'forwards'}).finished; }catch(e){}
+  d.remove(); el.style.visibility='';
+  alive(g,g.tok);
+}
 /* 交換：2人の手札が、目の前で入れかわる */
 function handEl(p){ return HEAD ? null : p.id===0 ? document.querySelector('#me .hand .card') : document.querySelector('.p[data-o="'+p.id+'"] .hd .t'); }
 async function swapFx(g, p, t){
@@ -483,11 +510,12 @@ function words(p){
 /* 出した札の列。左から出した順。いま出た1枚だけ大きい */
 function line(p, beat){
   const cur = beat && beat.by===p ? beat.idx : -1, drop = beat && beat.done && beat.to===p && beat.drop!=null ? beat.drop : -1;
-  return p.discard.map((v,k)=>thumb(v, k===cur?'big':k===drop?'drop':'')).join('');
+  return p.discard.map((v,k)=>thumb(v, k===cur?'big'+(beat.shown?'':' flip'):k===drop?'drop':'')).join('');
 }
 function voice(p, beat){
   if(!beat) return '';
   if(beat.by===p){
+    if(beat.pick!=null) return '<span class="say">これ！</span>';
     if(beat.to && beat.stage===1) return '<span class="say">'+beat.to.name+'！</span>';
     if(beat.say && (beat.stage>=2 || (beat.done && !beat.to))) return '<span class="say">'+(beat.to?beat.to.name+'、':'')+beat.say+'</span>';
     if(beat.done && p.out) return '<span class="say re">'+T.out+'…</span>';
@@ -515,7 +543,8 @@ function render(){
     const showSeen = beat && beat.done && beat.c===3 && beat.by===me && beat.to===o;
     const hd = o.out ? '' : g.over ? o.hand.map(v=>thumb(v)).join('')
       : kn!=null && o.hand.length===1 ? thumb(kn, showSeen?'big seen':'seen')
-      : o.hand.map((v,k)=>back(o===cur&&o.hand.length===2&&k===1?'new':'')).join('');
+      : beat && beat.to===o && beat.open ? o.hand.map((v,k)=>thumb(v, k===beat.pick?'pick':'')).join('')
+      : o.hand.map((v,k)=>back(beat&&beat.to===o&&beat.pick===k?'pick':o===cur&&o.hand.length===2&&k===1?'new':'')).join('');
     const inner='<span class="pn"><i></i>'+o.name+'<small>'+words(o)+'</small></span><span class="ln"><span class="hd">'+hd+'</span><span class="pl">'+line(o,beat)+'</span>'+voice(o,beat)+'</span>';
     return can ? '<button type="button" class="'+cls+'" data-o="'+o.id+'" data-pid="'+o.id+'">'+inner+'</button>' : '<div class="'+cls+'" data-o="'+o.id+'">'+inner+'</div>';
   }).join(''));
@@ -534,7 +563,7 @@ function render(){
     body='<div class="hand'+(a.cards.length>2?' three':'')+'">'+a.cards.map((v,i)=>big(v,(a.sel===v&&a.si===i?'sel':'tap'),'data-v="'+v+'" data-si="'+i+'"',true)).join('')+'</div>';
   }else if(!me.out){
     const play = a && a.kind==='play';
-    body='<div class="hand">'+me.hand.map((v,i)=>big(v,(play?(a.sel===v&&a.si===i?'sel':'tap'):'')+(a&&!play?' dim':''),'data-v="'+v+'" data-si="'+i+'"'+(play?'':' data-z="'+v+'"'),play)).join('')+'</div>';
+    body='<div class="hand">'+me.hand.map((v,i)=>big(v,(play?(a.sel===v&&a.si===i?'sel':'tap'):'')+(a&&!play?' dim':'')+(beat&&beat.to===me&&beat.pick===i?' pick':''),'data-v="'+v+'" data-si="'+i+'"'+(play?'':' data-z="'+v+'"'),play)).join('')+'</div>';
   }
   if(a){
     const ok = a.sel!=null, hero = a.kind==='play' && a.sel===10;
@@ -546,7 +575,10 @@ function render(){
   }
   setHTML(box,'<div class="pn"><i></i>あなた<small>'+words(me)+'</small></div><div class="ln"><span class="pl">'+line(me,beat)+'</span>'+voice(me,beat)+'</div>'
     +(a?'<div class="q">'+a.q+'</div>':'')+body+foot);
+  settle(beat);
 }
+/* めくる動きは出た瞬間の1回だけ */
+function settle(ev){ if(ev && !ev.shown && !ev._t) ev._t=setTimeout(()=>{ ev.shown=true; },800); }
 function zoom(v){
   const el=openOver('<div class="zoom" style="display:flex;flex-direction:column;gap:12px">'+big(v,'','',false)+'<h2>'+L(v)+'</h2><p>'+CARDS[v].fx+'（'+CARDS[v].c+'枚）</p><button type="button" class="btn sub" id="x">とじる</button></div>');
   el.querySelector('#x').onclick=closeOver;
