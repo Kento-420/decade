@@ -283,7 +283,7 @@ async function eliminate(g, t){
 }
 async function rebirthOrOut(g, t){
   unstage(...t.hand);
-  t.discard.push(...t.hand); t.hand=[]; t.nots=[]; t.lastPlay=null; forget(g,t);
+  t.discard.push(...t.hand); t.hand=[]; t.nots=[]; t.lastPlay=null; t.passed=0; t.said=null; forget(g,t);
   await pose(g,700);
   if(g.rebirth){
     t.hand=[g.rebirth]; g.rebirth=null;
@@ -346,7 +346,7 @@ async function turn(g, p){
   if(p.cpu || g.multi){ UI.lift=c.id; await pose(g,520); }
   /* 卓のまんなかへ */
   p.hand.splice(p.hand.indexOf(c),1);
-  p.discard.push(c); p.nots=[]; p.lastPlay=c.v;
+  p.discard.push(c); p.nots=[]; p.lastPlay=c.v; p.passed=(p.passed||0)+1; p.playAt=g.deck.length;
   for(const o of g.players) if(o!==p && o.known[p.id]===c.v) delete o.known[p.id];
   UI.lift=null; UI.stage[c.id]={slot:'main',see:'all'}; UI.cap=last?null:c.v;
   log(g, p.name+'は'+L(c.v)+(last?'を捨てた（山札がないので効果は起きない）。':'を出した。'));
@@ -377,7 +377,9 @@ async function resolve(g, p, c){
   if((v===1||v===5||v===9) && g.deck.length===0){ seal('効果なし','mute'); await pose(g,300); return false; }
   const cpuT=()=>{
     if(mode(g,p)===0){ const pool=open.length?open:others; return pool[rnd(pool.length)].id; }
-    const shy = v===8 && p.hand[0].v>=6 && !open.some(o=>p.known[o.id]>p.hand[0].v);
+    /* 交換したくない精霊、勝てそうにない貴族は、守られている人に向けて何も起こさずに手放す */
+    const mine=p.hand[0].v;
+    const shy = (v===8 && mine>=6 && !open.some(o=>p.known[o.id]>mine)) || (v===6 && mine<=5 && !open.some(o=>p.known[o.id]<mine));
     const guarded=others.filter(o=>o.guard);
     return (!open.length || (shy && guarded.length) ? guarded[rnd(guarded.length)] : cpuTarget(g,p,v,open)).id;
   };
@@ -402,6 +404,7 @@ async function resolve(g, p, c){
   }
   if(v===2){
     const guess = p.cpu ? cpuGuess(g,p,t) : await ask(g,p,{kind:'guess',tname:t.name,auto:()=>cpuGuess(g,p,t)});
+    p.said=guess;
     UI.mode='side'; UI.claim=guess;
     await pose(g,650);
     await tap(g);
@@ -434,7 +437,7 @@ async function resolve(g, p, c){
     const d=t.hand.find(x=>x.id===did);
     await showPick(g,p,d);
     t.hand.splice(t.hand.indexOf(d),1);
-    t.discard.push(d); t.nots=[]; t.lastPlay=null;
+    t.discard.push(d); t.nots=[]; t.lastPlay=null; t.passed=0; t.said=null;
     for(const o of g.players) if(o!==t && o.known[t.id]===d.v) delete o.known[t.id];
     unstage(d,...t.hand); UI.mode='solo';
     log(g, t.name+'は1枚引き、'+L(d.v)+'を捨てさせられた。');
@@ -459,7 +462,7 @@ async function resolve(g, p, c){
     UI.stage[a.id]={slot:'pair0',see:[p.id]}; UI.stage[b.id]={slot:'pair1',see:[t.id]};
     await pose(g,720);
     UI.stage[a.id]={slot:'pair1',see:[p.id,t.id]}; UI.stage[b.id]={slot:'pair0',see:[p.id,t.id]};
-    p.hand[0]=b; t.hand[0]=a; { const x=p.nots; p.nots=t.nots; t.nots=x; } t.lastPlay=null; p.lastPlay=null;
+    p.hand[0]=b; t.hand[0]=a; { const x=p.nots; p.nots=t.nots; t.nots=x; } t.lastPlay=null; p.lastPlay=null; { const x=p.passed; p.passed=t.passed; t.passed=x; } p.said=t.said=null;
     for(const o of g.players){
       if(o===p||o===t) continue;
       const kp=o.known[p.id], kt=o.known[t.id];
@@ -486,7 +489,7 @@ async function resolve(g, p, c){
     const d=t.hand.find(x=>x.id===did);
     await showPick(g,p,d);
     t.hand.splice(t.hand.indexOf(d),1);
-    t.discard.push(d); t.nots=[]; t.lastPlay=null;
+    t.discard.push(d); t.nots=[]; t.lastPlay=null; t.passed=0; t.said=null;
     unstage(d,...t.hand); UI.mode='solo';
     log(g, t.name+'は手札を見せ、'+L(d.v)+'を捨てさせられた。');
     if(d.v!==10) for(const o of g.players) if(o!==t) o.known[t.id]=t.hand[0].v;
@@ -556,13 +559,34 @@ function belief(g, p, t){
   for(const v in r){
     let x=Math.max(0,r[v]);
     if(p.known[t.id]!=null) x = +v===p.known[t.id] ? 1 : 0;
-    else{ if(t.nots.includes(+v)) x=0; if(t.lastPlay!=null) x*= +v>t.lastPlay ? 2.2 : +v<t.lastPlay ? .55 : 1; }
+    else{
+      const lp=t.lastPlay, k=t.passed||0, n=+v;
+      if(t.nots.includes(n)) x=0;
+      if(lp!=null){
+        x*= n>lp ? 2.2 : n<lp ? .55 : 1;                       /* 人は大きいほうを残す */
+        if(lp===9 && n===10) x*=5;                             /* 皇帝を出した：残りが英雄だから出すしかなかった疑い */
+        if(lp===6) x*= n>=8 ? 2.2 : n<=5 ? .5 : 1;             /* 対決を仕掛けた：残りは大きい */
+        if(lp===2 && t.playAt>=9 && [10,8,6,2].includes(n)) x*=1.4;   /* 序盤にあてずっぽうの兵士：残りは出しにくい札 */
+      }
+      if(n===10) x*=1+k*.9;                                    /* 英雄は自分から出せない：長く同じ札を抱えている人ほど怪しい */
+      if(n===9) x*=1+k*.3;
+      if(t.said===9 && n===10) x*=1.8;                         /* 「皇帝」と言った人は英雄を持っていがち */
+      if(t.said===n) x*=.5;                                    /* 自分が持っている数字は言わない */
+    }
     w[v]=x; tot+=x;
   }
   tot=tot||1;
   const b={w, below:m=>{ let n=0; for(const v in w) if(+v<m) n+=w[v]; return n/tot; }, top:0, topV:5, ev:0, p10:w[10]/tot};
   for(const v in w){ b.ev+=v*w[v]/tot; if(w[v]/tot>b.top){ b.top=w[v]/tot; b.topV=+v; } }
   return b;
+}
+/* 賢者：次の自分の番に山札のどれだけが見えるかで値打ちが決まる。10・9・8 が出つくした終盤は、7 が最大の札なので残す */
+function sageWorth(g, p){
+  const alive=g.players.filter(o=>!o.out).length, next=g.deck.length-(alive-1);
+  if(next<=0) return -3;
+  const r=unseen(g,p), top = r[8]<=0 && r[9]<=0 && r[10]<=0;
+  if(top && g.deck.length<=alive+4) return -9;
+  return 2+5*Math.min(1,3/next);
 }
 const best = (arr,f) => arr.reduce((m,x)=>f(x)>f(m)?x:m, arr[0]);
 function cpuChoose(g, p){
@@ -577,7 +601,7 @@ function cpuChoose(g, p){
     const late=g.deck.length<=1;
     const score=(c,o)=>{
       let s=-c*(late?3:1)+Math.random()*1.5;
-      if(c===1) s+= budCount(g)>=1 ? 6 : 1;
+      if(c===1) s+= budCount(g)>=1 ? 6 : 3;   /* 1枚目の少年は抱えていても損なので早めに出す */
       if(c===2) s+= kn.length ? 100 : 3;
       if(c===3) s+= o===2 ? 5 : 2;
       if(c===4) s+= 1;
@@ -587,7 +611,7 @@ function cpuChoose(g, p){
         else if(kn.length && kn.every(t=>p.known[t.id]>=o)) s-=40;
         else s+= o>=7 ? 8 : o<=4 ? -9 : 0;
       }
-      if(c===7) s+= g.deck.length>=3 ? 3 : 0;
+      if(c===7) s+= sageWorth(g,p);
       if(c===8){
         if(kn.some(t=>p.known[t.id]>o)) s+=7;
         else s+= o>=6 ? -6 : o<=3 ? 3 : 0;
@@ -606,13 +630,13 @@ function cpuChoose(g, p){
     if(seenBy(c)) s+=30;
     if(seenBy(o)) s+= c===4 ? 12 : -30;
     if(!B.length) return s;
-    if(c===1) s+= budCount(g)>=1 ? 5+mx(x=>x.p10)*20 : 1;
+    if(c===1) s+= budCount(g)>=1 ? 5+mx(x=>x.p10)*20 : 3;
     if(c===2) s+= 3+mx(x=>x.top)*60;
     if(c===3) s+= o===2 ? 6 : 2.5;
     if(c===4) s+= o>=8 ? 9 : o>=6 ? 4 : 1;
     if(c===5) s+= 2+mx(x=>x.p10)*10;
     if(c===6) s+= (mx(x=>x.below(o))-.55)*70;
-    if(c===7) s+= g.deck.length>=3 ? 3 : 0;
+    if(c===7) s+= sageWorth(g,p);
     if(c===8) s+= Math.max(-10,Math.min(10,(mx(x=>x.ev)-o-1)*2.2));
     if(c===9) s+= mx(x=>x.p10)*25;
     return s;
@@ -633,6 +657,7 @@ function cpuTarget(g, p, c, valid){
   else if(c===6) pool=kn.filter(o=>p.known[o.id]<mine);
   else if(c===8) pool=kn.filter(o=>p.known[o.id]>mine);
   else if(c===9) pool=kn.filter(o=>p.known[o.id]===10);
+  if(!pool.length && (c===9||c===5)){ const un=valid.filter(o=>p.known[o.id]==null), m=Math.max(0,...un.map(o=>o.passed||0)); if(m>=2) pool=un.filter(o=>(o.passed||0)===m); }   /* 同じ札を長く抱えている人は英雄かもしれない */
   if(!pool.length && c===6){ const un=valid.filter(o=>p.known[o.id]==null); if(un.length) pool=un; }
   if(!pool.length) pool=valid;
   return pool[rnd(pool.length)];
