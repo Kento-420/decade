@@ -125,15 +125,19 @@ header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--
 .fx{text-align:center;font-size:13px;min-height:20px;color:var(--ink)}
 .btn{width:100%;min-height:52px;border-radius:26px;border:0;font-weight:900;font-size:17px;background:var(--acc);color:#fff}
 .btn.sub{min-height:44px;background:transparent;border:1.5px solid rgba(43,38,29,.35);color:var(--ink);font-weight:700;font-size:14px}
-.nx{text-align:center;padding:6px 0 0}
-.nx span{display:inline-block;padding:9px 22px;border-radius:99px;border:2px solid var(--acc);color:var(--acc);font-weight:900;font-size:15px}
+.nx{display:flex;justify-content:center;padding:10px 0 2px}
+.nx i{width:0;height:0;border:9px solid transparent;border-top:12px solid var(--acc);border-bottom:0}
+.away{visibility:hidden}
+.ghost.duel b{position:absolute;left:-6px;top:-6px;min-width:30px;height:30px;border-radius:15px;background:var(--card);color:var(--ink);display:grid;place-items:center;font-weight:900;font-size:19px;line-height:1}
 .ghost{position:fixed;z-index:20;border-radius:6px;background:#6b6455 center top/cover;box-shadow:0 8px 18px rgba(0,0,0,.5);pointer-events:none}
 .card.tap{box-shadow:0 0 0 3px var(--acc),0 3px 8px rgba(0,0,0,.4)}
 .p.can{position:relative}
 .p.can::after{content:"タップ";position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:5px 14px;border-radius:99px;background:var(--acc);color:#fff;font-weight:900;font-size:13px}
 .p.can.sel::after{content:"えらんだ";background:var(--ink)}
 @media (prefers-reduced-motion:no-preference){
-  .card.tap,.p.can:not(.sel)::after,.nx span{animation:tapme .9s ease-in-out infinite alternate}
+  .card.tap,.p.can:not(.sel)::after{animation:tapme .9s ease-in-out infinite alternate}
+  .nx i{animation:bob .7s ease-in-out infinite alternate}
+  @keyframes bob{from{transform:translateY(-4px)}to{transform:translateY(4px)}}
   @keyframes tapme{from{filter:brightness(1)}to{filter:brightness(1.25);box-shadow:0 0 0 6px rgba(157,47,43,.35)}}
   .grid .card.tap{animation:none}
 }
@@ -323,11 +327,15 @@ async function resolve(g, p, c, ev){
   }else if(c===6){
     ev.say='勝負';
     await step(g,ev,2);
+    const fx=await duelFx(g,ev,p,t);
+    if(fx) await next(g);
     const a=p.hand[0], b=t.hand[0];
     const loser = a<b ? [p] : b<a ? [t] : [p,t];
     if(loser.length===1) ev.loser=loser[0];
     log(g, p.name+'と'+t.name+'が手札をくらべた。');
     loser.forEach(x=>eliminate(g,x,ev));
+    if(fx) await duelEnd(g,fx,[p,t],loser);
+    ev.duel=false;
   }else if(c===8){
     ev.say='交換';
     await step(g,ev,2);
@@ -377,6 +385,35 @@ async function drawFx(g, p){
   const dx=b.left+b.width/2-(a.left+a.width/2), dy=b.top+b.height/2-(a.top+a.height/2), sc=b.width/a.width;
   try{ await d.animate([{transform:'translate(0,0) scale(1)'},{transform:'translate('+dx*.5+'px,'+(dy*.5-26)+'px) scale('+((1+sc)/2*1.15)+')',offset:.5},{transform:'translate('+dx+'px,'+dy+'px) scale('+sc+')'}],{duration:850,easing:'ease-in-out',fill:'forwards'}).finished; }catch(e){}
   d.remove(); el.style.visibility='';
+  alive(g,g.tok);
+}
+/* 対決：2人の手札が卓のまんなかに寄って、こっそりくらべる。見えるのは当人だけ */
+async function duelFx(g, ev, p, t){
+  if(HEAD || matchMedia('(prefers-reduced-motion:reduce)').matches) return null;
+  const A=handEls(p)[0], B=handEls(t)[0], tb=document.querySelector('#table');
+  if(!A || !B || !tb) return null;
+  const see = p.id===0 || t.id===0, r=tb.getBoundingClientRect();
+  const w=70, h=w*4/3, cx=r.left+r.width/2, cy=r.top+r.height/2-h/2-4;
+  const mk=(el, v, left, tilt)=>{
+    const from=el.getBoundingClientRect(), d=document.createElement('div');
+    d.className='ghost duel';
+    d.style.cssText='left:'+from.left+'px;top:'+from.top+'px;width:'+from.width+'px;height:'+from.height+'px;background-image:url('+(see?CARDS[v].img:'assets/back.jpg')+')';
+    if(see) d.innerHTML='<b>'+v+'</b>';
+    document.body.appendChild(d);
+    const sc=w/from.width, dx=left+w/2-(from.left+from.width/2), dy=cy+h/2-(from.top+from.height/2);
+    return {d, to:'translate('+dx+'px,'+dy+'px) scale('+sc+') rotate('+tilt+'deg)'};
+  };
+  const ga=mk(A,p.hand[0],cx-w-4,-5), gb=mk(B,t.hand[0],cx+4,5);
+  ev.duel=true; render();
+  try{ await Promise.all([ga,gb].map(x=>x.d.animate([{transform:'none'},{transform:x.to}],{duration:1000,easing:'ease-in-out',fill:'forwards'}).finished)); }catch(e){}
+  if(g.tok!==gameId){ ga.d.remove(); gb.d.remove(); throw CANCEL; }
+  return [ga,gb];
+}
+async function duelEnd(g, fx, who, loser){
+  try{ await Promise.all(fx.map((x,k)=> loser.includes(who[k])
+    ? x.d.animate([{transform:x.to,opacity:1},{transform:x.to+' translateY(40px) rotate('+(k?28:-28)+'deg)',opacity:0}],{duration:800,easing:'ease-in',fill:'forwards'}).finished
+    : x.d.animate([{transform:x.to},{transform:x.to+' scale(1.18)',offset:.35},{transform:'none'}],{duration:1100,easing:'ease-in-out',fill:'forwards'}).finished)); }catch(e){}
+  fx.forEach(x=>x.d.remove());
   alive(g,g.tok);
 }
 /* 交換：2人の手札が、目の前で入れかわる */
@@ -541,7 +578,8 @@ function render(){
     const can = pickT && a.valid.includes(o.id), kn = me.known[o.id];
     const cls = 'p pos-'+seats[si]+(o===cur&&!g.over?' turn':'')+(o.out?' out':'')+((lit&&!lit.includes(o))||(pickT&&!can)?' off':'')+(can?' can':'')+(can&&a.sel===o.id?' sel':'');
     const showSeen = beat && beat.done && beat.c===3 && beat.by===me && beat.to===o;
-    const hd = o.out ? '' : g.over ? o.hand.map(v=>thumb(v)).join('')
+    const away = beat && beat.duel && (beat.by===o || beat.to===o);
+    const hd = o.out ? '' : away ? o.hand.map(()=>'<span class="t back away"></span>').join('') : g.over ? o.hand.map(v=>thumb(v)).join('')
       : kn!=null && o.hand.length===1 ? thumb(kn, showSeen?'big seen':'seen')
       : beat && beat.to===o && beat.open ? o.hand.map((v,k)=>thumb(v, k===beat.pick?'pick':'')).join('')
       : o.hand.map((v,k)=>back(beat&&beat.to===o&&beat.pick===k?'pick':o===cur&&o.hand.length===2&&k===1?'new':'')).join('');
@@ -563,7 +601,7 @@ function render(){
     body='<div class="hand'+(a.cards.length>2?' three':'')+'">'+a.cards.map((v,i)=>big(v,(a.sel===v&&a.si===i?'sel':'tap'),'data-v="'+v+'" data-si="'+i+'"',true)).join('')+'</div>';
   }else if(!me.out){
     const play = a && a.kind==='play';
-    body='<div class="hand">'+me.hand.map((v,i)=>big(v,(play?(a.sel===v&&a.si===i?'sel':'tap'):'')+(a&&!play?' dim':'')+(beat&&beat.to===me&&beat.pick===i?' pick':''),'data-v="'+v+'" data-si="'+i+'"'+(play?'':' data-z="'+v+'"'),play)).join('')+'</div>';
+    body='<div class="hand">'+me.hand.map((v,i)=>big(v,(play?(a.sel===v&&a.si===i?'sel':'tap'):'')+(a&&!play?' dim':'')+(beat&&beat.to===me&&beat.pick===i?' pick':'')+(beat&&beat.duel&&(beat.by===me||beat.to===me)?' away':''),'data-v="'+v+'" data-si="'+i+'"'+(play?'':' data-z="'+v+'"'),play)).join('')+'</div>';
   }
   if(a){
     const ok = a.sel!=null, hero = a.kind==='play' && a.sel===10;
@@ -571,7 +609,7 @@ function render(){
     foot = '<div class="fx">'+(isCard && a.kind!=='guess' ? CARDS[a.sel].fx : '')+'</div>'
       + (ok && !hero ? '<button type="button" class="btn" id="ok">'+(a.kind==='play' ? L(a.sel)+' を出す' : a.ok(a.sel))+'</button>' : '<div class="btn" style="visibility:hidden"></div>');
   }else if(UI.next){
-    foot='<div class="nx"><span>▶ 画面をタップ</span></div>';
+    foot='<div class="nx" aria-label="タップで進む"><i></i></div>';
   }
   setHTML(box,'<div class="pn"><i></i>あなた<small>'+words(me)+'</small></div><div class="ln"><span class="pl">'+line(me,beat)+'</span>'+voice(me,beat)+'</div>'
     +(a?'<div class="q">'+a.q+'</div>':'')+body+foot);
