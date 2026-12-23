@@ -125,8 +125,7 @@ header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--
 .fx{text-align:center;font-size:13px;min-height:20px;color:var(--ink)}
 .btn{width:100%;min-height:52px;border-radius:26px;border:0;font-weight:900;font-size:17px;background:var(--acc);color:#fff}
 .btn.sub{min-height:44px;background:transparent;border:1.5px solid rgba(43,38,29,.35);color:var(--ink);font-weight:700;font-size:14px}
-.nx{display:flex;justify-content:center;padding:10px 0 2px}
-.nx i{width:0;height:0;border:9px solid transparent;border-top:12px solid var(--acc);border-bottom:0}
+.btn.nx{display:grid;place-items:center;background:transparent;border:2px solid var(--acc);color:var(--acc)}
 .away{visibility:hidden}
 .ghost.duel b{position:absolute;left:-6px;top:-6px;min-width:30px;height:30px;border-radius:15px;background:var(--card);color:var(--ink);display:grid;place-items:center;font-weight:900;font-size:19px;line-height:1}
 .ghost{position:fixed;z-index:20;border-radius:6px;background:#6b6455 center top/cover;box-shadow:0 8px 18px rgba(0,0,0,.5);pointer-events:none}
@@ -136,8 +135,6 @@ header button{background:none;border:0;padding:6px 0;font-size:12px;color:var(--
 .p.can.sel::after{content:"えらんだ";background:var(--ink)}
 @media (prefers-reduced-motion:no-preference){
   .card.tap,.p.can:not(.sel)::after{animation:tapme .9s ease-in-out infinite alternate}
-  .nx i{animation:bob .7s ease-in-out infinite alternate}
-  @keyframes bob{from{transform:translateY(-4px)}to{transform:translateY(4px)}}
   @keyframes tapme{from{filter:brightness(1)}to{filter:brightness(1.25);box-shadow:0 0 0 6px rgba(157,47,43,.35)}}
   .grid .card.tap{animation:none}
 }
@@ -609,7 +606,7 @@ function render(){
     foot = '<div class="fx">'+(isCard && a.kind!=='guess' ? CARDS[a.sel].fx : '')+'</div>'
       + (ok && !hero ? '<button type="button" class="btn" id="ok">'+(a.kind==='play' ? L(a.sel)+' を出す' : a.ok(a.sel))+'</button>' : '<div class="btn" style="visibility:hidden"></div>');
   }else if(UI.next){
-    foot='<div class="nx" aria-label="タップで進む"><i></i></div>';
+    foot='<div class="fx"></div><div class="btn nx">つぎへ</div>';
   }
   setHTML(box,'<div class="pn"><i></i>あなた<small>'+words(me)+'</small></div><div class="ln"><span class="pl">'+line(me,beat)+'</span>'+voice(me,beat)+'</div>'
     +(a?'<div class="q">'+a.q+'</div>':'')+body+foot);
