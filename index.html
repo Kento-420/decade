@@ -27,18 +27,28 @@ header{display:flex;align-items:baseline;gap:14px}
 h1{font-family:var(--display);font-size:20px;letter-spacing:.12em;margin:0;flex:1}
 header button{background:none;border:0;padding:6px 0;font-size:12.5px;color:var(--sub);text-decoration:underline;text-underline-offset:3px}
 
-/* いまの1行 */
-#now{background:var(--panel);border-radius:12px;padding:10px 12px;min-height:66px;display:flex;flex-direction:column;justify-content:center;gap:2px;border:2px solid transparent}
+/* いまの面 */
+#now{background:var(--panel);border-radius:14px;padding:10px 12px;min-height:130px;display:flex;align-items:center;gap:14px;border:2px solid transparent}
 #now.me{border-color:var(--acc)}
-#now .who{font-size:12px;color:var(--sub);display:flex;justify-content:space-between}
-#now .what{font-size:17px;font-weight:700;line-height:1.4}
-#now .what b{color:var(--acc)}
-#now .res{font-size:15px;font-weight:700;color:var(--ink)}
+#now.beat{background:#262a35;border-color:var(--ink)}
+#now .pic{flex:none;width:82px;aspect-ratio:3/4;border-radius:8px;background-size:cover;background-position:center top;position:relative;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+#now .pic b{position:absolute;left:-7px;top:-7px;width:28px;height:28px;border-radius:50%;background:var(--card);color:var(--cardink);display:grid;place-items:center;font-weight:900;font-size:17px;line-height:1}
+#now .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#now .who{font-size:13.5px;color:var(--sub);font-weight:700}
+#now .who b{color:var(--warn)}
+#now .what{font-size:19px;font-weight:900;line-height:1.35}
+#now .fxl{font-size:13px;color:var(--ink)}
+#now .hint{font-size:12.5px;color:var(--acc);font-weight:700}
+#now .res{font-size:17px;font-weight:900;line-height:1.45;color:var(--ink)}
 #now .res.bad{color:var(--warn)}
-
+.row.off,#me.off>.top,#me.off>.hand{opacity:.4}
+.row,#me{transition:opacity .2s}
+@media (prefers-reduced-motion:no-preference){
+  #now .pic{animation:pop .28s ease-out}
+}
 /* 相手は1人1行 */
 #rows{display:flex;flex-direction:column;gap:6px}
-.row{display:grid;grid-template-columns:74px auto 1fr;align-items:center;gap:8px;background:var(--panel);border:2px solid transparent;border-radius:12px;padding:8px 10px;min-height:58px;text-align:left;width:100%}
+.row{display:grid;grid-template-columns:74px auto 1fr;align-items:center;gap:8px;background:var(--panel);border:2px solid transparent;border-radius:12px;padding:6px 10px;min-height:50px;text-align:left;width:100%}
 div.row{cursor:default}
 .row .nm{font-weight:700;display:flex;flex-direction:column;gap:2px;line-height:1.2}
 .row .tags{display:flex;gap:3px;flex-wrap:wrap}
@@ -56,13 +66,13 @@ div.row{cursor:default}
 
 /* 札：白い面に大きい数字 */
 .c{flex:none;display:inline-grid;place-items:center;width:26px;height:34px;border-radius:5px;background:var(--card);color:var(--cardink);font-weight:900;font-size:17px;line-height:1;border-top:4px solid var(--h,#999)}
-.c.back{background:#3a3f4e;border:1px solid #565c6f;color:transparent}
+.c.back{background:#3a3f4e url(assets/back.jpg) center/cover;border:1px solid #8a7440;color:transparent}
 .c.new{box-shadow:0 0 0 2px var(--acc)}
 .c.big{width:auto;height:34px;padding:0 8px;gap:5px;grid-auto-flow:column;font-size:17px;box-shadow:0 0 0 2px var(--ink)}
 .c.big i{font-style:normal;font-size:12px;font-weight:700}
 .c.seen{box-shadow:0 0 0 2px var(--acc)}
 .none{font-size:11.5px;color:var(--sub)}
-#mid{display:flex;justify-content:center;gap:18px;font-size:12.5px;color:var(--sub)}
+#mid{display:flex;justify-content:center;gap:16px;font-size:12px;color:var(--sub)}
 #mid b{color:var(--ink);font-size:15px}
 #mid .low b{color:var(--warn)}
 
@@ -74,21 +84,24 @@ div.row{cursor:default}
 #me .top .nm{font-weight:700}
 #me .top .dc{flex:1;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 .hand{display:flex;gap:12px;justify-content:center}
-.card{width:44%;max-width:150px;min-height:150px;border-radius:12px;background:var(--card);color:var(--cardink);border:0;border-top:10px solid var(--h,#999);padding:8px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;transition:transform .12s}
-.card .n{font-size:52px;font-weight:900;line-height:1}
-.card .nm{font-size:16px;font-weight:700}
-.card .fx{font-size:11.5px;line-height:1.4;color:#5b5545;margin-top:4px}
+.card{width:118px;border-radius:10px;background:var(--card);color:var(--cardink);border:0;padding:0;overflow:hidden;display:flex;flex-direction:column;text-align:center;transition:transform .12s}
+.card .art{display:block;width:100%;aspect-ratio:3/4;background-size:cover;background-position:center top;position:relative}
+.card .n{position:absolute;left:5px;top:5px;width:34px;height:34px;border-radius:50%;background:var(--card);color:var(--cardink);display:grid;place-items:center;font-size:22px;font-weight:900;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.card .nm{position:absolute;left:0;right:0;bottom:0;padding:2px 0 3px;background:rgba(14,14,18,.8);color:#fff;font-size:14px;font-weight:700}
+.card .fx{display:block;padding:5px 5px 7px;font-size:10.5px;line-height:1.4;color:#3d382c;min-height:42px}
 .card.can{box-shadow:0 0 0 2px var(--acc)}
 .card.sel{transform:translateY(-8px);box-shadow:0 0 0 5px var(--acc)}
 .card.dim{opacity:.55}
-.card.back{background:#3a3f4e;border:1px solid #565c6f;border-top-width:1px;color:var(--ink);justify-content:center;font-weight:700;font-size:18px}
+.card.back{aspect-ratio:3/4;background:#3a3f4e url(assets/back.jpg) center/cover;justify-content:flex-end}
+.card.back span{background:rgba(14,14,18,.8);color:#fff;font-weight:700;font-size:15px;padding:3px 0}
 div.card{cursor:default}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.pick{min-height:66px;border-radius:10px;border:0;border-top:5px solid var(--h);background:var(--card);color:var(--cardink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;font-weight:700;font-size:12px;position:relative}
-.pick b{font-size:24px;font-weight:900;line-height:1}
-.pick small{font-size:9.5px;color:#7a7362;font-weight:500}
+.pick{aspect-ratio:3/4;border-radius:7px;border:0;padding:0;background:#3a3f4e center top/cover;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;color:#fff}
+.pick b{position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--card);color:var(--cardink);display:grid;place-items:center;font-size:15px;font-weight:900;line-height:1}
+.pick span{background:rgba(14,14,18,.8);font-size:11px;font-weight:700;padding:1px 0}
+.pick small{position:absolute;right:3px;top:4px;font-size:9.5px;font-weight:700;background:rgba(14,14,18,.75);border-radius:99px;padding:0 5px}
 .pick.sel{box-shadow:0 0 0 4px var(--acc)}
-.pick:disabled{opacity:.3}
+.pick:disabled{opacity:.28}
 .btn{width:100%;min-height:54px;border-radius:12px;border:0;font-weight:900;font-size:17px;background:var(--acc);color:var(--accink)}
 .btn:disabled{background:#3a3f4e;color:#8a8778}
 .btn.next{background:transparent;border:2px dashed var(--line);color:var(--sub);font-weight:700;font-size:15px}
@@ -116,9 +129,9 @@ div.card{cursor:default}
 <body>
 <div id="app">
   <header><h1>DECADE</h1><button id="bLog" type="button">きろく</button><button id="bRules" type="button">あそびかた</button><button id="bNew" type="button">新しい勝負</button></header>
-  <div id="now" aria-live="polite"></div>
   <div id="rows"></div>
   <div id="mid"></div>
+  <div id="now" aria-live="polite"></div>
   <section id="me"></section>
 </div>
 <div id="over" hidden><div class="box" id="box"></div></div>
@@ -196,7 +209,7 @@ function rebirthOrOut(g, t, ev){
 async function turn(g, p){
   p.guard=false; g.ev=null;
   render();
-  if(p.cpu) await sleep(450); alive(g,g.tok);
+  if(p.cpu) await sleep(700); alive(g,g.tok);
   if(p.sage){
     p.sage=false;
     const n=Math.min(3,g.deck.length), opts=[];
@@ -209,7 +222,7 @@ async function turn(g, p){
     p.hand.push(g.deck.pop());
   }
   render();
-  if(p.cpu) await sleep(650); alive(g,g.tok);
+  if(p.cpu) await sleep(900); alive(g,g.tok);
   const c = p.cpu ? cpuChoose(g,p) : await ask(g,{kind:'play',q:'出す札をえらぶ'});
   p.hand.splice(p.hand.indexOf(c),1);
   p.discard.push(c); p.nots=[];
@@ -217,6 +230,8 @@ async function turn(g, p){
   const ev = g.ev = {by:p, c:c, to:null, res:[], bad:false, idx:p.discard.length-1};
   g.last=ev;
   log(g, p.name+'は'+L(c)+'を出した。');
+  /* 相手の番：まず「何を出したか」だけ見せて待つ。相手に使う札なら、そのあと「だれに・どうなったか」を見せてもう一度待つ */
+  if(p.cpu && needsTarget(g,p,c)){ render(); await next(g); }
   await resolve(g,p,c,ev);
   ev.done=true;
   render();
@@ -224,6 +239,12 @@ async function turn(g, p){
   if(p.cpu || ev.to) await next(g);
 }
 
+function needsTarget(g, p, c){
+  if(c===4 || c===7 || (c===1 && budCount(g)<2)) return false;
+  if(!g.players.some(o=>!o.out && o!==p && !o.guard)) return false;
+  if((c===1||c===5||c===9) && g.deck.length===0) return false;
+  return true;
+}
 async function resolve(g, p, c, ev){
   if(c===1 && budCount(g)<2){ ev.res.push('1枚目なので何も起きない'); return; }
   if(c===4){ p.guard=true; ev.res.push('次の番まで守られる'); log(g,p.name+'は次の番まで守られる。'); return; }
@@ -394,40 +415,39 @@ function render(){
   if(HEAD || !S) return;
   const g=S, me=g.players[0], cur=g.players[g.turn], a=UI.ask, ev=g.ev;
   const tgt = ev && ev.done && ev.to ? ev.to : null;
-  /* いまの1行 */
-  let who, what, res='';
+  /* いまの面：見る場所はここ1か所。出た札の絵と、起きたことを1つずつ */
   const left = g.players.filter(o=>!o.out).length;
-  who = (g.over?'勝負あり':cur.name+'の番');
-  if(g.over) what='勝負あり';
-  else if(a) what=a.q;
-  else if(ev && ev.done){
-    what = ev.by.name+'：<b>'+L(ev.c)+'</b>'+(ev.to?' → '+ev.to.name:'');
-    res = '<div class="res'+(ev.bad?' bad':'')+'">'+ev.res.join('<br>')+'</div>';
-  }
-  else what = cur===me ? 'あなたの番' : cur.name+'が札をえらんでいる';
+  const beat = !a && ev ? ev : null;                 /* 出た札を見せている最中 */
+  const lit = beat ? [beat.by, beat.done ? beat.to : null] : null;
+  let tx;
+  if(g.over) tx='<div class="what">勝負あり</div>';
+  else if(a) tx='<div class="who">あなたの番</div><div class="what">'+a.q+'</div><div class="hint">'+(a.kind==='target'?'↑ 上の相手をタップ':'↓ 下の札をタップ')+'</div>';
+  else if(beat && !beat.done) tx='<div class="who">'+beat.by.name+'が出した</div><div class="what"><b>'+L(beat.c)+'</b></div><div class="fxl">'+CARDS[beat.c].fx+'</div>';
+  else if(beat) tx='<div class="who">'+beat.by.name+'：'+L(beat.c)+(beat.to?' → <b>'+beat.to.name+'</b>':'')+'</div><div class="res'+(beat.bad?' bad':'')+'">'+beat.res.join('<br>')+'</div>';
+  else tx='<div class="who">'+cur.name+'の番</div><div class="what">'+(cur===me?'札を引いた':'札をえらんでいる…')+'</div>';
   const now=$('#now');
-  now.className = !g.over && (a || cur===me) ? 'me' : '';
-  setHTML(now,'<div class="who"><span>'+who+'</span><span>のこり'+left+'人</span></div><div class="what">'+what+'</div>'+res);
+  now.className = !g.over && a ? 'me' : beat ? 'beat' : '';
+  setHTML(now,(beat?'<div class="pic" style="background-image:url('+CARDS[beat.c].img+')"><b>'+beat.c+'</b></div>':'')+'<div class="tx">'+tx+'</div>');
   /* 相手 */
   setHTML($('#rows'), g.players.slice(1).map(o=>{
     const can = a && a.kind==='target' && a.valid.includes(o.id), pickT = a && a.kind==='target';
     const kn = me.known[o.id];
-    const cls = 'row'+(o.out?' out':'')+(!a&&o===cur&&!g.over?' act':'')+(tgt===o?' tgt':'')+(can?' can':'')+(pickT&&!can&&!o.out?' no':'')+(can&&a.sel===o.id?' sel':'');
+    const cls = 'row'+(o.out?' out':'')+(!a&&o===cur&&!g.over?' act':'')+(tgt===o?' tgt':'')+(lit&&!lit.includes(o)?' off':'')+(can?' can':'')+(pickT&&!can&&!o.out?' no':'')+(can&&a.sel===o.id?' sel':'');
     const hd = o.out ? '' : g.over ? o.hand.map(v=>chip(v)).join('')
       : (kn!=null && o.hand.length===1 ? chip(kn,'seen') : o.hand.map((v,k)=>back(o===cur&&o.hand.length===2&&k===1?'new':'')).join(''));
     const inner='<span class="nm">'+o.name+'<span class="tags">'+tags(o)+'</span></span><span class="hd">'+hd+'</span><span class="dc">'+(played(o)||'')+'</span>';
     return can ? '<button type="button" class="'+cls+'" data-pid="'+o.id+'">'+inner+'</button>' : '<div class="'+cls+'">'+inner+'</div>';
   }).join(''));
-  setHTML($('#mid'), g.over ? '' : '<span class="'+(g.deck.length<=3?'low':'')+'">山札 <b>'+g.deck.length+'</b></span><span>'+T.rebirth+' <b>'+(g.rebirth!=null?'あり':'なし')+'</b></span>');
+  setHTML($('#mid'), g.over ? '' : '<span>のこり <b>'+left+'人</b></span><span class="'+(g.deck.length<=3?'low':'')+'">山札 <b>'+g.deck.length+'</b></span><span>'+T.rebirth+' <b>'+(g.rebirth!=null?'あり':'なし')+'</b></span>');
   /* 自分 */
   const box=$('#me');
-  box.className = (cur===me&&!g.over?'act':'')+(tgt===me?' tgt':'');
+  box.className = (cur===me&&!g.over?'act':'')+(tgt===me?' tgt':'')+(lit&&!lit.includes(me)?' off':'');
   let body='', btn='';
   if(a && a.kind==='guess'){
     const un=unseen(g,me);
-    body='<div class="grid">'+Object.keys(CARDS).map(v=>'<button type="button" class="pick'+(a.sel===+v?' sel':'')+'" style="--h:'+CARDS[v].hue+'" data-v="'+v+'"'+(un[v]>0?'':' disabled')+'><b>'+v+'</b>'+CARDS[v].n+'<small>あと'+Math.max(0,un[v])+'</small></button>').join('')+'</div>';
+    body='<div class="grid">'+Object.keys(CARDS).map(v=>'<button type="button" class="pick'+(a.sel===+v?' sel':'')+'" style="background-image:url('+CARDS[v].img+')" data-v="'+v+'"'+(un[v]>0?'':' disabled')+'><b>'+v+'</b><span>'+CARDS[v].n+'</span><small>あと'+Math.max(0,un[v])+'</small></button>').join('')+'</div>';
   }else if(a && a.kind==='blind'){
-    body='<div class="hand">'+[0,1].map(i=>'<button type="button" class="card back can'+(a.sel===i?' sel':'')+'" data-v="'+i+'">'+(i?'右':'左')+'</button>').join('')+'</div>';
+    body='<div class="hand">'+[0,1].map(i=>'<button type="button" class="card back can'+(a.sel===i?' sel':'')+'" data-v="'+i+'"><span>'+(i?'右':'左')+'</span></button>').join('')+'</div>';
   }else if(a && a.kind==='open'){
     body='<div class="hand">'+a.cards.map((v,i)=>big(v,'can'+(a.sel===v&&a.si===i?' sel':''),'data-v="'+v+'" data-si="'+i+'"',true)).join('')+'</div>';
   }else if(!me.out){
@@ -446,7 +466,7 @@ function render(){
 }
 function big(v, cls, attr, tap){
   const c=CARDS[v], t=tap?'button type="button"':'div', e=tap?'button':'div';
-  return '<'+t+' class="card '+cls+'" style="--h:'+c.hue+'" '+attr+'><span class="n">'+v+'</span><span class="nm">'+c.n+'</span><span class="fx">'+c.fx+'</span></'+e+'>';
+  return '<'+t+' class="card '+cls+'" '+attr+'><span class="art" style="background-image:url('+c.img+')"><span class="n">'+v+'</span><span class="nm">'+c.n+'</span></span><span class="fx">'+c.fx+'</span></'+e+'>';
 }
 
 function openOver(html){ $('#box').innerHTML=html; $('#over').hidden=false; return $('#box'); }
