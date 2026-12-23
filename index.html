@@ -274,6 +274,19 @@ body:not(.hasboard) #board{padding:8px;border:1px solid rgba(217,181,102,.35);bo
 .decl{display:flex;align-items:baseline;gap:6px;padding:6px 12px;border:1px solid var(--accent);border-radius:8px;font-family:var(--display);font-size:17px;color:var(--ink);background:rgba(0,0,0,.35)}
 .decl span{font-family:var(--body);font-size:10.5px;color:var(--muted)}
 .decl b{color:var(--accent);font-size:19px}
+#turn,#turn.me,.hasboard #turn.me{background:var(--surface);color:var(--ink);text-align:left;gap:5px;padding:8px 10px}
+#turn.me{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.tl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px}
+.tl b{color:var(--accent)}
+.tl span{font-weight:400;font-size:11px;color:var(--muted);white-space:nowrap}
+.tsteps{display:flex;flex-direction:row;gap:4px;list-style:none;margin:0;padding:0;font-size:10.5px;font-weight:400}
+.tsteps li{flex:1;text-align:center;padding:2px 0;border-radius:99px;border:1px solid var(--line);color:var(--muted);opacity:.55}
+.tsteps li.done{opacity:1}
+.tsteps li.on{opacity:1;background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.say{font-size:15.5px;font-weight:700;line-height:1.35;min-height:54px}
+.say b{color:var(--accent)}
+.say small{display:block;white-space:normal;overflow:visible;opacity:1;font-size:11.5px;font-weight:400;color:var(--muted);line-height:1.35}
+.say em{display:block;font-style:normal;color:var(--accent);font-size:15px}
 ul.plain{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
 .final{display:flex;flex-direction:column;gap:6px}
 .final div{display:flex;align-items:center;gap:8px}
@@ -355,6 +368,8 @@ const ROMAN = ['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
 const CANCEL = {cancel:true};
 let S = null, gameId = 0;
 /* what the table is showing right now: `scene` replaces the piles with an event, `pick` asks you to choose something on the board, `next` waits for your tap */
+/* the narrator: which step of the turn we are at (0 引く 1 出す 2 相手 3 結果) and one line saying what is happening */
+function say(step, html){ UI.step=step; UI.say=html; }
 const UI = {play:null, sel:null, scene:null, pick:null, next:null, link:null, think:null, aimSeat:null};
 
 const sleep = ms => HEAD ? Promise.resolve() : new Promise(r => setTimeout(r, ms));
@@ -405,9 +420,9 @@ const wait = ms => (HEAD || STILL) ? Promise.resolve() : new Promise(r=>setTimeo
 /* another player's choice is shown the way your own is: the two cards are laid out, one is selected, then it is decided */
 async function cpuThink(g, p, idx){
   if(HEAD || g.auto || STILL){ await pause(g, 350); return null; }
-  const sc={head:p.name+'が札を選ぶ', cards:p.hand.map((v,k)=>({v:null,key:k,cap:'',at:p.id})), verdict:{t:'選択中',k:'wait'}, aim:null};
+  const sc={head:'', cards:p.hand.map((v,k)=>({v:null,key:k,cap:'',at:p.id})), verdict:{t:'選択中',k:'wait'}, aim:null};
   UI.scene=sc; UI.grab=false; render();
-  await anim(g, wait(750));
+  await anim(g, wait(550));
   sc.aim=idx; sc.verdict={t:'この札を選択',k:'wait'}; render();
   await anim(g, wait(700));
   sc.verdict={t:'決定',k:'tag'}; UI.grab=true; render();
@@ -417,21 +432,16 @@ async function cpuThink(g, p, idx){
   return r;
 }
 /* ...and so is the choice of who to use it on */
-async function cpuAim(g, p, t, valid){
-  if(HEAD || g.auto || STILL) return;
-  if(valid.length>1){
-    const sc={head:p.name+'が相手を選ぶ', cards:[], verdict:{t:'選択中',k:'wait'}};
-    UI.scene=sc; render();
-    await anim(g, wait(700));
-    UI.aimSeat=t.id; sc.verdict={t:(t.id===0?'あなた':t.name)+'を選択',k:'wait'}; render();
-    await anim(g, wait(650));
-    sc.verdict={t:(t.id===0?'あなた':t.name)+'に決定',k:'tag'}; UI.link={from:p.id,to:t.id}; render();
-    await anim(g, wait(650));
-    UI.scene=null; UI.aimSeat=null; render();
-    return;
+async function cpuAim(g, p, t, valid, c){
+  if(HEAD || g.auto) return;
+  if(valid.length>1 && !STILL){
+    await anim(g, wait(600));
+    UI.aimSeat=t.id; render();
+    await anim(g, wait(600));
   }
-  UI.link={from:p.id,to:t.id}; render();
-  await anim(g, wait(650));
+  UI.aimSeat=null; UI.link={from:p.id,to:t.id};
+  say(2, p.name+'が <b>'+t.name+'</b> に「'+E(c)+'」を使う'); render();
+  await nextTap(g);   /* stop on "who" before the result */
 }
 
 /* ---------- engine ---------- */
@@ -470,6 +480,7 @@ async function rebirthOrOut(g, t){
 
 async function turn(g, p){
   p.guard=false;
+  say(0, p.name+'が山札から1枚引く');
   render();
   if(p.cpu) await pause(g, 400);
   if(p.sage){
@@ -487,6 +498,7 @@ async function turn(g, p){
   render();
   await anim(g, fly(dr, handEls(p).pop(), !p.cpu));
   let c, cr=null;
+  say(1, p.cpu ? p.name+'が出す札を選んでいる' : 'あなたが出す札を選ぶ'); render();
   if(p.cpu){ await pause(g, 350); c=cpuChoose(g,p); cr=await cpuThink(g,p,p.hand.indexOf(c)); }
   else c=await askPlay(g,p);
   const hr=cr || rectOf(handEls(p)[p.hand.indexOf(c)]);
@@ -496,6 +508,8 @@ async function turn(g, p){
   const from=g.log.length; g.from=from; g.staged=false;
   g.reveal=[]; g.flag=false; g.tgt=null; g.tags=[]; g.last={v:c,by:p,idx:p.discard.length-1};
   log(g, p.name+'は'+label(c)+'を出した。');
+  g.said=p.name+'が <b>'+ROMAN[c]+' '+N(c)+'</b> を出した';
+  say(1, g.said+'<small>「'+E(c)+'」'+CARDS[c].t+'</small>');
   await anim(g, fly(hr, tableEl(), p.cpu));
   await pause(g, p.cpu?450:200);
   await resolve(g,p,c);
@@ -511,18 +525,21 @@ async function turn(g, p){
 }
 
 async function resolve(g, p, c){
-  if(c===1 && budCount(g)<2){ g.tags.push('効果なし'); log(g,'1枚目の'+N(1)+'。効果なし。'); return; }
-  if(c===4){ p.guard=true; log(g,p.name+'は'+E(4)+'された。次の番まで効果を受けない。'); return; }
-  if(c===7){ p.sage=true; log(g,p.name+'は次の番、山札から3枚引いて選べる。'); return; }
+  if(c===1 && budCount(g)<2){ say(3,g.said); g.tags.push('効果なし'); log(g,'1枚目の'+N(1)+'。効果なし。'); return; }
+  if(c===4){ say(3,g.said); g.tags.push('次の番まで守られる'); p.guard=true; log(g,p.name+'は'+E(4)+'された。次の番まで効果を受けない。'); return; }
+  if(c===7){ say(3,g.said); g.tags.push('次の番は3枚から選ぶ'); p.sage=true; log(g,p.name+'は次の番、山札から3枚引いて選べる。'); return; }
   const valid=g.players.filter(o=>!o.out && o!==p && !o.guard);
-  if(!valid.length){ g.tags.push('効果なし'); log(g,'相手は'+E(4)+'されている。効果なし。'); return; }
-  if((c===1||c===5||c===9) && g.deck.length===0){ g.tags.push('効果なし'); log(g,'山札がないので効果なし。'); return; }
+  if(!valid.length){ say(3,g.said); g.tags.push('相手が守られていて効果なし'); log(g,'相手は'+E(4)+'されている。効果なし。'); return; }
+  if((c===1||c===5||c===9) && g.deck.length===0){ say(3,g.said); g.tags.push('山札がなく効果なし'); log(g,'山札がないので効果なし。'); return; }
+  if(p.cpu && !HEAD && !g.auto){ render(); await nextTap(g); }   /* stop on "played" before the effect starts */
   let t;
+  say(2, p.cpu ? p.name+'が「'+E(c)+'」の相手を選んでいる' : '「'+E(c)+'」を使う相手を選ぶ'); render();
   const others=g.players.filter(o=>!o.out && o!==p);
   if(valid.length===1 && (p.cpu || others.length===1)) t=valid[0];
   else if(p.cpu) t=cpuTarget(g,p,c,valid);
   else t=await askTarget(g,p,c,valid);
-  if(p.cpu) await cpuAim(g,p,t,valid);
+  if(p.cpu) await cpuAim(g,p,t,valid,c);
+  say(3, p.name+' → <b>'+t.name+'</b>「'+E(c)+'」'); render();
 
   g.flag=true; g.tgt=t;
   if(c===2){
@@ -535,7 +552,8 @@ async function resolve(g, p, c){
   }else if(c===3){
     p.known[t.id]=t.hand[0]; g.flag=false;
     log(g, p.name+'は'+t.name+'の手札を見た。');
-    if(!p.cpu) await showInfo(g, 'あなたの「'+E(3)+'」', '', [{v:t.hand[0],at:t.id}]);
+    if(p.cpu) g.tags.push(t.name+'の手札を見た');
+    if(!p.cpu) { UI.say+='<em>'+t.name+'の手札を見た</em>'; await showInfo(g, 'あなたの「'+E(3)+'」', '', [{v:t.hand[0],at:t.id}]); }
   }else if(c===5){
     const dr5=rectOf(pileEl('deck'));
     t.hand.push(g.deck.pop()); render();
@@ -610,7 +628,7 @@ function finish(g){
 
 async function run(nOpp, allCpu, hook){
   const g=newState(nOpp, allCpu);
-  g.tok=++gameId; S=g; UI.play=null; UI.sel=null; UI.scene=null; UI.pick=null; UI.next=null; UI.link=null; UI.think=null; UI.aimSeat=null; STAGE=false;
+  g.tok=++gameId; S=g; UI.play=null; UI.sel=null; UI.scene=null; UI.pick=null; UI.next=null; UI.link=null; UI.step=null; UI.say=''; UI.aimSeat=null; STAGE=false;
   if(!HEAD){ closeLayer('sheet'); closeLayer('over'); }
   log(g, g.players[g.turn].name+'の番からはじまる。');
   try{
@@ -806,7 +824,7 @@ function render(){
     +'<button type="button" class="pile deck" data-info="deck">'+stackHTML(g.deck.length)+'<div class="cap'+(g.deck.length<=3&&!g.over?' low':'')+'">山札 <b>'+g.deck.length+'</b></div></button>'
     +'<button type="button" class="pile reb" data-info="rebirth">'+(g.rebirth!=null?cardHTML(null,'sm',{cls:'side'}):'<div class="slot"></div>')+'<div class="cap">'+T.rebirth+(g.rebirth==null?' 済':'')+'</div></button></div>';
   if(sc){
-    stage+='<div class="scene"><div class="shead">'+sc.head+'</div>'
+    stage+='<div class="scene">'+(UI.say||!sc.head?'':'<div class="shead">'+sc.head+'</div>')
       +(sc.decl!=null?'<div class="decl"><span>宣言</span><b>'+ROMAN[sc.decl]+'</b>'+CARDS[sc.decl].n+'</div>':'')
       +(sc.verdict?'<p class="verdict '+sc.verdict.k+'">'+sc.verdict.t+'</p>':'')+(sc.sub?'<p class="verdict tag">'+sc.sub+'</p>':'')+'</div>';
   }
@@ -819,7 +837,12 @@ function render(){
   else st=cur.name+'の番';
   const tb=$('#turn');
   tb.className = cur===me&&!g.over&&!me.out ? 'me' : '';
-  setHTML(tb,'<span>'+st+'</span>');
+  const alive=g.players.filter(o=>!o.out);
+  let nx=null;
+  if(!g.over) for(let k=1;k<g.players.length;k++){ const o=g.players[(g.turn+k)%g.players.length]; if(!o.out){ nx=o; break; } }
+  const STEPS=['引く','出す','相手','結果'];
+  setHTML(tb,'<div class="tl"><b>'+st+'</b><span>残り'+alive.length+'人・山札'+g.deck.length+'枚'+(nx&&nx!==cur?'・次は'+nx.name:'')+'</span></div>'
+    +(g.over||UI.step==null?'':'<ol class="tsteps">'+STEPS.map((x,k)=>'<li class="'+(k===UI.step?'on':k<UI.step?'done':'')+'">'+x+'</li>').join('')+'</ol><div class="say">'+(UI.say||'')+'</div>'));
   const mine=$('#mine');
   mine.className='mine'+(cur===me&&!g.over?' active':'')+(fromId===0?' from':'')+(toId===0?' to':'')+(UI.aimSeat===0?' aimseat':'');
   const sel = UI.sel!=null && me.hand[UI.sel]!=null ? UI.sel : null;
@@ -932,11 +955,13 @@ async function stageEnd(g, shown){
   const sc=UI.scene;
   if(sc && shown){ sc.cards[shown.k]={v:shown.v,cap:'捨て札',cls:(sc.cards[shown.k].v==null?'turn ':'')+'gone',key:shown.k,at:sc.cards[shown.k].at}; sc.aim=null; }
   if(sc && g.tags.length) sc.sub=g.tags.join('　');
+  if(g.tags.length) UI.say+='<em>'+g.tags.join('　')+'</em>';
   await nextTap(g);
   UI.scene=null; STAGE=false; g.staged=true; render();
 }
 async function showTurn(g, p, c, lines, cards){
   if(HEAD) return;
+  UI.step=3; if(g.tags.length) UI.say+='<em>'+g.tags.join('　')+'</em>';
   UI.scene={head:p.name+'の「'+E(c)+'」', from:g.tgt?p.id:null, to:g.tgt?g.tgt.id:null,
     cards:(cards||[]).map(x=>({v:x.v,cap:x.cap,at:x.at,cls:(x.at===0?'':'turn')+(x.gone?' gone':'')})),
     verdict:g.tags.length ? {t:g.tags.join('　'),k:'tag'} : null};
